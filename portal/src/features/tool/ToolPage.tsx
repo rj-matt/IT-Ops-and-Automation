@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, Download, FileCode2, FolderGit2, Info, ListTree, SquareTerminal, TestTube2 } from 'lucide-react';
+import { AlertTriangle, Download, FileCode2, FolderGit2, Info, ListTree, PackageOpen, SquareTerminal, TestTube2 } from 'lucide-react';
 import { useLoadedCatalog } from '../../app/catalog';
 import { detectPlatform, useSettings } from '../../app/settings';
 import { NotDocumented, Page, PageHeader, Section } from '../../components/PageHeader';
@@ -11,6 +11,7 @@ import { CodeBlock } from '../../components/CodeBlock';
 import { HelpText } from '../../components/HelpText';
 import { buttonVariants } from '../../components/ui/button';
 import { SourcePreview } from './SourcePreview';
+import { DeliveryPanel } from './DeliveryPanel';
 import { ParameterTable } from './ParameterTable';
 import type { Platform, ScriptVariant, Tool } from '../../types/catalog';
 import { cn, formatBytes, formatDate } from '../../lib/utils';
@@ -106,6 +107,7 @@ export function ToolPage() {
         <Tabs value={tab} onValueChange={(t) => navigate(`/tools/${tool.id}${t === 'overview' ? '' : '/' + t}`, { replace: true })}>
           <TabsList>
             <TabsTrigger value="overview"><Info />Overview</TabsTrigger>
+            <TabsTrigger value="delivery"><PackageOpen />Delivery</TabsTrigger>
             <TabsTrigger value="parameters"><ListTree />Parameters <span className="font-mono text-[11px] text-fg-3">{variant.parameters.length}</span></TabsTrigger>
             <TabsTrigger value="validation"><TestTube2 />Validation</TabsTrigger>
             <TabsTrigger value="source"><FileCode2 />Source</TabsTrigger>
@@ -169,6 +171,12 @@ export function ToolPage() {
                     <Fact label="RMM mode" source="code">{variant.supportsRmm ? 'Supported (-Rmm / --rmm). Not yet verified under a real RMM agent (hand test 8).' : 'No'}</Fact>
                     <Fact label="Plan only" source="code">{variant.supportsWhatIf ? (variant.language === 'bash' ? '--what-if' : '-WhatIf') : tool.changesSystem ? 'No' : 'Not needed (read-only)'}</Fact>
                     <Fact label="Network" source="portal">{tool.networkTraffic.length ? tool.networkTraffic.map((n, i) => <div key={i}>{n.option ? <span className="font-mono text-teal">{n.option}: </span> : null}{n.sends}</div>) : 'Sends nothing beyond this computer'}</Fact>
+                    <Fact label="Release" source="git">{(() => {
+                      const r = variant.releases;
+                      if (!r.length) return <span>Not in a release yet{c.releases[0] ? <span className="text-fg-3"> (latest tag {c.releases[0].tag} predates it)</span> : null}</span>;
+                      const last = r[r.length - 1];
+                      return <span>{last.tag}{last.version ? <> as v{last.version}</> : null}{last.version && variant.version && last.version !== variant.version ? <span className="text-warn"> · v{variant.version} not released yet</span> : null}</span>;
+                    })()}</Fact>
                     <Fact label="Last changed" source="git">{variant.lastModified ? <span title={variant.lastCommit}>{formatDate(variant.lastModified)}</span> : undefined}</Fact>
                     <Fact label="File">
                       <div className="font-mono text-[11.5px] text-fg-2">{formatBytes(variant.bytes)} · {variant.lineCount} lines</div>
@@ -191,6 +199,10 @@ export function ToolPage() {
                 )}
               </aside>
             </div>
+          </TabsContent>
+
+          <TabsContent value="delivery">
+            <DeliveryPanel tool={tool} variant={variant} platform={active} />
           </TabsContent>
 
           <TabsContent value="parameters">
@@ -222,8 +234,8 @@ function ValidationDetail({ tool }: { tool: Tool }) {
             {tool.platforms.map((p) => (
               <tr key={p} className="border-b border-line last:border-0 align-top">
                 <td className="py-2.5 pr-4 text-fg">{p}</td>
-                <td className="px-2 py-2.5"><ValidationBadge cell={tool.validation[p]} /></td>
-                <td className="py-2.5 pl-4 text-fg-2">{tool.validation[p]?.text ?? <NotDocumented what="Not in the status table" />}</td>
+                <td className="px-2 py-2.5"><ValidationBadge cell={tool.validation[p]} detailed /></td>
+                <td className="py-2.5 pl-4 text-fg-2">{tool.validation[p]?.text ?? <NotDocumented what="Not in the status table" />}{tool.validation[p]?.qualifier ? <div className="mt-0.5 text-[12px] text-fg-3">Limited to / noted: {tool.validation[p]!.qualifier}</div> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -245,7 +257,7 @@ function ValidationDetail({ tool }: { tool: Tool }) {
                 href={`${c.repository.url}/blob/${c.repository.commit ?? 'main'}/docs/toolkit-review/final-summary.md#${h.anchor}`}>{h.title}</a></li>
             ))}
           </ul>
-          <p className="mt-3 text-[12.5px] text-fg-3">No readiness score is shown: the repository records test levels, not production sign-off.</p>
+          <p className="mt-3 text-[12.5px] text-fg-3">No readiness score is shown: the repository records test levels, not production sign-off. Release approval (being in a tagged release) is shown separately under Details.</p>
         </Section>
       </div>
     </div>

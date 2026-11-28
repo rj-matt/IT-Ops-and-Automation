@@ -1,5 +1,5 @@
-import { ShieldCheck, ShieldAlert, Wrench, Lock, KeyRound, User, Cloud, CircleDashed } from 'lucide-react';
-import type { Elevation, Platform, RiskLevel, ValidationCell, ValidationLevel } from '../types/catalog';
+import { ShieldCheck, ShieldAlert, Wrench, Lock, KeyRound, User, Cloud, CircleDashed, CircleCheck, CircleX, CircleSlash, FlaskConical } from 'lucide-react';
+import type { Elevation, Platform, RiskLevel, ValidationCell, ValidationLevel, ValidationOutcome } from '../types/catalog';
 import { Badge } from './ui/badge';
 import { Tooltip } from './ui/tooltip';
 import { cn } from '../lib/utils';
@@ -55,20 +55,32 @@ export function ElevationBadge({ elevation, detail }: { elevation: Elevation; de
 }
 
 export const VALIDATION: Record<ValidationLevel, { label: string; tone: 'pass' | 'info' | 'skip' | 'warn' | 'neutral'; text: string }> = {
-  run: { label: 'Run', tone: 'pass', text: 'Run for real on this platform (passive, without admin unless noted). Not yet validated on client hardware.' },
-  ci: { label: 'CI only', tone: 'info', text: 'Run for real on a clean GitHub-hosted runner in its passive / -WhatIf / refusal form only. Hand tests still apply.' },
-  mocked: { label: 'Mocked', tone: 'skip', text: 'Logic run against stand-in cmdlets; never run against a real system or tenant.' },
-  stubbed: { label: 'Stubbed', tone: 'skip', text: 'Logic run against stub commands and a fake file system only.' },
-  'not-run': { label: 'Not run', tone: 'warn', text: 'Not run on this platform yet.' },
-  none: { label: 'n/a', tone: 'neutral', text: 'No version for this platform.' },
+  run: { label: 'Passed: real run', tone: 'pass', text: 'Run for real on this platform and passed (passive, without admin unless noted). Not the same as validated on client systems.' },
+  ci: { label: 'Passed: CI runner', tone: 'info', text: 'Run for real on a clean GitHub-hosted runner and passed, in its passive / plan-only / refusal form only.' },
+  mocked: { label: 'Simulated: mocked', tone: 'skip', text: 'Only the logic was tested, against stand-in commands. Never run against a real system or tenant.' },
+  stubbed: { label: 'Simulated: stubbed', tone: 'skip', text: 'Only the logic was tested, against stub commands and a fake file system.' },
+  'not-run': { label: 'Not run', tone: 'warn', text: 'No run of any kind recorded on this platform.' },
+  none: { label: 'No version', tone: 'neutral', text: 'There is no script for this platform.' },
 };
 
-export function ValidationBadge({ cell }: { cell?: ValidationCell }) {
-  if (!cell) return <Badge tone="skip">Not recorded</Badge>;
-  const v = VALIDATION[cell.level];
+const OUTCOME: Record<ValidationOutcome, { label: string; tone: 'pass' | 'info' | 'skip' | 'warn' | 'fail' | 'neutral'; icon: typeof ShieldCheck }> = {
+  passed: { label: 'Passed', tone: 'pass', icon: CircleCheck },
+  failed: { label: 'Failed', tone: 'fail', icon: CircleX },
+  skipped: { label: 'Skipped', tone: 'warn', icon: CircleSlash },
+  untested: { label: 'Untested', tone: 'warn', icon: CircleDashed },
+  simulated: { label: 'Simulated only', tone: 'skip', icon: FlaskConical },
+  'not-applicable': { label: 'No version', tone: 'neutral', icon: CircleDashed },
+};
+
+/** Outcome first (passed / failed / skipped / untested / simulated), then how it was run. */
+export function ValidationBadge({ cell, detailed = false }: { cell?: ValidationCell; detailed?: boolean }) {
+  if (!cell) return <Badge tone="warn"><CircleDashed />Not recorded</Badge>;
+  const o = OUTCOME[cell.outcome];
+  const Icon = o.icon;
+  const how = cell.outcome === 'passed' ? (cell.level === 'run' ? 'real run' : 'CI runner') : cell.outcome === 'simulated' ? cell.level : cell.outcome === 'skipped' ? cell.qualifier : undefined;
   return (
-    <Tooltip content={<span><span className="block">{v.text}</span><span className="mt-1 block font-mono text-[11px] text-fg-2">final-summary.md: {cell.text}</span></span>}>
-      <Badge tone={v.tone} tabIndex={0}>{v.label}</Badge>
+    <Tooltip content={<span><span className="block">{VALIDATION[cell.level].text}</span><span className="mt-1 block font-mono text-[11px] text-fg-2">final-summary.md: {cell.text}</span></span>}>
+      <Badge tone={o.tone} tabIndex={0}><Icon />{o.label}{how && (detailed || cell.outcome !== 'skipped') ? <span className="font-normal opacity-80">· {how}</span> : null}</Badge>
     </Tooltip>
   );
 }
