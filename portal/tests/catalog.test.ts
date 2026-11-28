@@ -66,9 +66,30 @@ describe('generated catalog (the real repository)', () => {
     expect(passive.excludes).toContain('skip-ping');
   });
 
-  it('flags the two scripts whose help Get-Help cannot read', () => {
-    const files = catalog.warnings.filter((w) => /Get-Help shows no help/.test(w.message)).map((w) => w.file).sort();
-    expect(files).toEqual(['cloud-services/m365/remediation/Reset-OutlookProfile.ps1', 'endpoint-systems/remediation/safe/clear-caches/Clear-WindowsUpdateCache.ps1']);
+  it('has no script whose help Get-Help cannot read (D1 and D3 fixed)', () => {
+    expect(catalog.warnings.filter((w) => /Get-Help shows no help/.test(w.message))).toEqual([]);
+  });
+
+  it('separates outcomes: passed, skipped, untested, simulated; nothing invented as failed', () => {
+    expect(tool('B5').validation.Windows).toMatchObject({ outcome: 'passed', level: 'ci' });
+    expect(tool('A1').validation.macOS).toMatchObject({ outcome: 'passed', level: 'run' });
+    expect(tool('A7').validation.Windows).toMatchObject({ outcome: 'skipped', qualifier: 'active network' });
+    expect(tool('C1').validation.Linux).toMatchObject({ outcome: 'untested' });
+    expect(tool('C5').validation.Windows).toMatchObject({ outcome: 'simulated', level: 'mocked' });
+    expect(tool('B4').validation.Windows?.qualifier).toMatch(/WhatIf and refusal/);
+    expect(catalog.tools.flatMap((t) => Object.values(t.validation)).filter((c) => c!.outcome === 'failed')).toEqual([]);
+  });
+
+  it('keeps release approval separate: membership read from the git tags', () => {
+    const a1 = tool('A1').variants.find((v) => v.platforms.includes('Windows'))!;
+    expect(a1.releases.map((r) => r.tag)).toContain('v0.9.0');
+    expect(tool('B5').variants.every((v) => v.releases.length === 0)).toBe(true);
+    expect(tool('C5').variants[0].releases).toEqual([]);
+  });
+
+  it('lists archived scripts without publishing them', () => {
+    expect(catalog.archived.length).toBe(8);
+    for (const a of catalog.archived) expect(catalog.tools.some((t) => t.variants.some((v) => v.path === a.file))).toBe(false);
   });
 
   it('exposes no author names or e-mail addresses in recent changes', () => {

@@ -15,9 +15,11 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { zipSync, type Zippable } from 'fflate';
+import { codeFacts, computeDelivery, staleQuotes, type DeliverySupplement } from './delivery';
 import type {
-  Catalog, CatalogWarning, CommitInfo, Elevation, Platform, ReleaseInfo, RiskLevel, Runbook,
-  ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel,
+  Catalog, CatalogWarning, CommitInfo, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, Runbook,
+  ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel, ValidationOutcome,
 } from '../src/types/catalog';
 import { normalizeName } from '../src/lib/names';
 
@@ -56,6 +58,7 @@ interface Supplement {
   constraints: { tool: string; kind: ToolConstraint['kind']; params: string[]; text: string; source: string }[];
   builder: { tool: string; param: string; contexts: string[]; restriction: string; reason: string }[];
   symptoms: Symptom[];
+  delivery?: DeliverySupplement;
 }
 
 function readText(rel: string): string {
@@ -216,8 +219,23 @@ function levelOf(text: string): ValidationLevel {
   if (t.startsWith('ci only')) return 'ci';
   if (t.startsWith('mocked')) return 'mocked';
   if (t.startsWith('stubbed')) return 'stubbed';
-  if (t.startsWith('not run')) return 'not-run';
   return 'not-run';
+}
+
+/**
+ * The outcome a status cell records. final-summary.md lists runs that passed (its harness totals
+ * are 0 failed); a failure would say so. "not run (reason)" is a deliberate skip, "not run" alone
+ * is untested; mocked and stubbed are simulations, not runs.
+ */
+export function outcomeOf(text: string): { outcome: ValidationOutcome; qualifier?: string } {
+  const t = plain(text);
+  const level = levelOf(t);
+  const qualifier = t.match(/\(([^)]*)\)/)?.[1] ?? (level === 'mocked' || level === 'stubbed' ? t.split(/[,;]/).slice(1).join(',').trim() || undefined : undefined);
+  if (/\bfail(ed|s|ing)?\b/i.test(t) && !/\b0 failed\b/i.test(t)) return { outcome: 'failed', qualifier };
+  if (level === 'none') return { outcome: 'not-applicable' };
+  if (level === 'run' || level === 'ci') return { outcome: 'passed', qualifier };
+  if (level === 'mocked' || level === 'stubbed') return { outcome: 'simulated', qualifier };
+  return qualifier ? { outcome: 'skipped', qualifier } : { outcome: 'untested' };
 }
 
 function validationTable(summary: string) {
@@ -227,7 +245,7 @@ function validationTable(summary: string) {
   const map = new Map<string, Partial<Record<Platform, ValidationCell>>>();
   for (const r of rows) {
     const id = plain(r[0]);
-    const cell = (i: number): ValidationCell => ({ level: levelOf(r[i] ?? ''), text: plain(r[i] ?? ''), tested: plain(r[i + 1] ?? '') });
+    const cell = (i: number): ValidationCell => ({ level: levelOf(r[i] ?? ''), ...outcomeOf(r[i] ?? ''), text: plain(r[i] ?? ''), tested: plain(r[i + 1] ?? '') });
     map.set(id, { Windows: cell(2), macOS: cell(4), Linux: cell(6) });
   }
   const updated = summary.match(/^Updated (\d{4}-\d{2}-\d{2})/m)?.[1];
@@ -323,6 +341,15 @@ function main() {
 
   const dataFileCandidates = [...tracked].filter((f) => f.endsWith('.txt') && !f.startsWith('_archive/') && !f.startsWith('tests/'));
 
+  // Release approval = being in a tagged release; read from git, separate from validation.
+  const tags = git(['tag', '--list', 'v*', '--sort=creatordate']).split('\n').filter(Boolean);
+  const tagTrees = new Map(tags.map((t) => [t, new Set(git(['ls-tree', '-r', '--name-only', t]).split('\n').filter(Boolean))]));
+  const releasesFor = (path: string): ReleaseMembership[] => tags.filter((t) => tagTrees.get(t)!.has(path)).map((t) => {
+    const text = git(['show', `${t}:${path}`]);
+    const v = text.match(/^\s*#?\s*Version\s*:\s*(\S+)/m)?.[1];
+    return { tag: t, version: v };
+  });
+
   const tools: Tool[] = [];
   for (const [id, scripts] of [...byId.entries()].sort()) {
     const row = catalogRows.get(id);
@@ -403,6 +430,9 @@ function main() {
         dataFiles,
         tests,
         outputTables: outputTables(outputHelp),
+        delivery: {},
+        packages: {},
+        releases: releasesFor(s.path),
       };
     });
 
@@ -482,12 +512,71 @@ function main() {
       validation: validationFor,
       validationDate: validation.updated,
       networkTraffic: supplement.networkTraffic[id] ?? [],
+      runOn: supplement.delivery?.technicianComputer?.tools.includes(id) ? 'technician' : id === 'A9' ? 'either' : 'endpoint',
       constraints,
       tags: [...tags],
       lastModified,
       missing,
     });
   }
+
+  // delivery methods and per-tool packages
+  for (const q of staleQuotes(supplement.delivery, readme)) errors.push(`supplement.yml delivery: README.md no longer says "${q}"`);
+  const deliveryIds = [...(supplement.delivery?.technicianComputer?.tools ?? []), ...(supplement.delivery?.rmm ?? []).map((r) => r.tool), ...(supplement.delivery?.remoteShell ?? []).map((r) => r.tool)];
+  deliveryIds.forEach((d) => checkRef(d, 'delivery'));
+  const pkgDir = join(outDir, 'packages');
+  rmSync(pkgDir, { recursive: true, force: true });
+  mkdirSync(pkgDir, { recursive: true });
+  const commitDate = new Date(git(['log', '-1', '--format=%cI']).trim() || '2020-01-01T00:00:00Z');
+  const byToolId = new Map(tools.map((t) => [t.id, t]));
+  for (const t of tools) {
+    const deps = catalogRows.get(t.id)?.cells['Dependencies'];
+    const siblingIds = (() => {
+      const m = plain(deps ?? '').match(/\b([A-Z])(\d)-\1(\d) scripts\b/);
+      if (!m) return [] as string[];
+      const ids: string[] = [];
+      for (let i = Number(m[2]); i <= Number(m[3]); i++) ids.push(`${m[1]}${i}`);
+      return ids;
+    })();
+    for (const v of t.variants) {
+      const facts = codeFacts(v, deps);
+      for (const p of v.platforms) {
+        v.delivery[p] = computeDelivery(t, v, p, facts, supplement.delivery);
+        // package: the script, its data files, and for the bundles the scripts they run (+ A9)
+        const members: string[] = [v.path, ...v.dataFiles];
+        if (facts.runsSiblings) {
+          for (const sid of [...siblingIds, 'A9']) {
+            const st = byToolId.get(sid);
+            const sv = st?.variants.find((x) => x.platforms.includes(p));
+            if (!sv) { warn(v.path, `package for ${p}: ${sid} has no ${p} script`); continue; }
+            members.push(sv.path, ...sv.dataFiles);
+          }
+        }
+        const unique = [...new Set(members)];
+        const names = unique.map((m) => posix.basename(m));
+        if (new Set(names).size !== names.length) { errors.push(`${t.id} ${p} package: two files with the same name`); continue; }
+        const files: Zippable = {};
+        const sums: string[] = [];
+        const folder = `${t.id}-${p}`;
+        for (const m of unique) {
+          const buf = readFileSync(join(repoRoot, m));
+          sums.push(`${sha256(buf)}  ${posix.basename(m)}`);
+          files[`${folder}/${posix.basename(m)}`] = [new Uint8Array(buf), { mtime: commitDate, os: 3, attrs: (m.endsWith('.sh') ? 0o100755 : 0o100644) << 16 }];
+        }
+        files[`${folder}/SHA256SUMS`] = [new TextEncoder().encode(sums.join('\n') + '\n'), { mtime: commitDate, os: 3, attrs: 0o100644 << 16 }];
+        const zip = Buffer.from(zipSync(files, { level: 9 }));
+        const rel = `packages/${folder}.zip`;
+        writeFileSync(join(outDir, rel), zip);
+        v.packages[p] = { path: rel, sha256: sha256(zip), bytes: zip.length, files: [...names, 'SHA256SUMS'] };
+      }
+    }
+  }
+
+  // archived (superseded) scripts, from _archive/README.md: listed, never published
+  const archiveReadme = existsSync(join(repoRoot, '_archive/README.md')) ? readText('_archive/README.md') : '';
+  const archived = tableRows(archiveReadme, '| File | Archived | Reason | Replaced by |').map((r) => ({
+    file: plain(r[0]), archived: plain(r[1]), reason: plain(r[2]), replacedBy: plain(r[3]),
+  }));
 
   // runbooks from the README (existing procedures only, verbatim)
   const idsIn = (md: string) => {
@@ -569,6 +658,7 @@ function main() {
     handTests: validation.handTests,
     validationSource: { file: 'docs/toolkit-review/final-summary.md', updated: validation.updated },
     warnings,
+    archived,
   };
 
   const problems = validateCatalog(catalog);
@@ -596,6 +686,10 @@ export function validateCatalog(c: Catalog): string[] {
     for (const v of t.variants) {
       if (!/^[0-9a-f]{64}$/.test(v.sha256)) out.push(`${v.path}: no SHA-256`);
       if (/^(_archive|tests|docs|tools|portal)\//.test(v.path)) out.push(`${v.path}: excluded folder`);
+      for (const p of v.platforms) {
+        if (!v.delivery?.[p]?.length) out.push(`${v.path}: no delivery methods for ${p}`);
+        if (!v.packages?.[p]) out.push(`${v.path}: no package for ${p}`);
+      }
       const names = new Set<string>();
       for (const p of v.parameters) {
         if (names.has(p.name)) out.push(`${v.path}: duplicate parameter ${p.name}`);
