@@ -16,7 +16,7 @@ Branch `feature/automation-hub` (local; not pushed; nothing deployed).
 ## Test results (this machine: Linux, PowerShell 7.4.6, bash 5.2, Node 22)
 
 - `tests/Test-PortalCatalog.ps1` 1.1.0: 40 passed. `tests/Test-BuildRelease.ps1`: 33 passed. `Sync-MSPEmbeddedHelper.ps1 -Check`: 54 matching, 0 problems.
-- Portal (Vitest): 107 passed, including 49 delivery tests that run the paste blocks for real.
+- Portal (Vitest): 110 passed, including 49 delivery tests that run the paste blocks for real.
 - PSScriptAnalyzer: 0 findings in every changed `.ps1`.
 
 ## Outstanding hand tests
