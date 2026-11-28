@@ -10,7 +10,7 @@
        any embedded helper copy is hand-edited or out of date.
     2. Collects the files: every .ps1, .psm1 and .sh, plus approved-remote-tools.txt,
        software-watchlist.txt and README.md. Never included: _archive/, tests/, docs/, .github/,
-       tools/, .playbooks/, any other Markdown file, and anything else (results, logs). In a git checkout the
+       tools/, .playbooks/, portal/ (the web portal), any other Markdown file, and anything else (results, logs). In a git checkout the
        list comes from "git ls-files", so untracked files are never packaged.
     3. Refuses if a .sh file has CR line endings (bash cannot run it).
     4. Writes the zip with one top folder, MSP-Toolkit-<version>/, holding the files at their
@@ -34,7 +34,7 @@
 .NOTES
     Risk Level    : Safe -- reads the repository; writes only the zip, its .sha256 and a temporary folder
     Exit code     : 0 built, 1 refused or failed
-    Version       : 1.0.0
+    Version       : 1.1.0
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +46,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
 $pwshExe = (Get-Process -Id $PID).Path
-$excludedTop = @('_archive', 'tests', 'docs', '.github', 'tools', '.playbooks', 'dist', '.git')
+$excludedTop = @('_archive', 'tests', 'docs', '.github', 'tools', '.playbooks', 'portal', 'dist', '.git')
 $dataFiles = @(
     'endpoint-systems/audit/software-inventory/approved-remote-tools.txt',
     'endpoint-systems/audit/software-inventory/software-watchlist.txt',

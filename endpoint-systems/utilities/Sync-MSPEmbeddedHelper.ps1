@@ -31,7 +31,7 @@
       - names a section that does not exist, or has a begin marker without an end marker,
       - is a bash script containing a CR character or a BOM.
 
-    Files under _archive\ and .git\ are never touched or checked.
+    Files under _archive\, .git\ and portal\ (the web portal) are never touched or checked.
 
 .PARAMETER Root
     Repository root to scan. Defaults to two folders above this script.
@@ -57,7 +57,7 @@
     Scope         : Rewrites only the generated region of .ps1 and .sh files in this repository.
     Risk Level    : Safe -- edits repository files only; supports -WhatIf; -Check is read-only.
     Prerequisites : Windows PowerShell 5.1 or PowerShell 7 | Admin: No | Modules: none
-    Version       : 2.1.0
+    Version       : 2.2.0
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -165,7 +165,7 @@ function Get-ExpectedRegion {
 $helperSources = @($languages | ForEach-Object { (Join-Path -Path $Root -ChildPath $_.Source) -replace '/', '\' })
 $scripts = Get-ChildItem -LiteralPath $Root -Recurse -File |
     Where-Object { $_.Extension -in @('.ps1', '.sh') } |
-    Where-Object { $_.FullName -notmatch '[\\/](_archive|\.git)[\\/]' -and $_.FullName -ne $PSCommandPath -and ($helperSources -notcontains ($_.FullName -replace '/', '\')) }
+    Where-Object { $_.FullName -notmatch '[\\/](_archive|\.git)[\\/]' -and (($_.FullName.Substring($Root.Length).TrimStart('\', '/') -replace '\\', '/') -notmatch '^portal/') -and $_.FullName -ne $PSCommandPath -and ($helperSources -notcontains ($_.FullName -replace '/', '\')) }
 
 $problems = 0
 $updated = 0
