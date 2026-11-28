@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
     Tests tools/Export-PortalCatalog.ps1: what the Automation Hub catalog extractor reads from
@@ -29,8 +28,9 @@
     Risk Level    : Safe -- writes and removes files in a temporary folder only; no network
     Prerequisites : PowerShell 7
     Exit code     : 0 all passed, 1 any failure
-    Version       : 1.0.0
+    Version       : 1.1.0
 #>
+#Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
 [CmdletBinding()]
 param()
@@ -201,7 +201,7 @@ $mismatch = @'
     Scope         : Nothing.
     Risk Level    : Read-Only -- says read-only.
     Prerequisites : PowerShell 7
-    Version       : 1.0.0
+    Version       : 1.1.0
 #>
 [CmdletBinding()]
 param()
@@ -215,6 +215,8 @@ try {
     Write-Fixture $root 'endpoint-systems/diagnostics/demo/get-fixture.sh' $sh
     Write-Fixture $root 'endpoint-systems/remediation/safe/demo/Set-Fixture.ps1' $psBroken
     Write-Fixture $root 'security-operations/audit/Get-Mismatch.ps1' $mismatch
+    Write-Fixture $root 'security-operations/audit/Get-NotesWord.ps1' ($mismatch.Replace('    Mismatched risk.', "    Mismatched risk, read from the`n    .NOTES fields below.").Replace("'Z3' -RiskLevel 'Elevated'", "'Z4' -RiskLevel 'Read-Only'"))
+    Write-Fixture $root 'security-operations/audit/Get-RequiresFirst.ps1' ("#Requires -Version 7.0`n" + $mismatch.Replace("'Z3' -RiskLevel 'Elevated'", "'Z5' -RiskLevel 'Read-Only'"))
     Write-Fixture $root 'security-operations/audit/Get-NoRun.ps1' "param()`nSet-Content -LiteralPath 'MARKER' -Value 'ran'`n"
     foreach ($skip in '_archive/old/Get-Fixture.ps1', 'tests/Test-Fixture.ps1', 'tools/Build-Fixture.ps1', 'portal/scripts/x.ps1', 'portal/node_modules/p/install.sh', 'endpoint-systems/utilities/helper.sh') {
         Write-Fixture $root $skip $ps
@@ -225,7 +227,7 @@ try {
     Assert-True 'never run: no marker file' (-not (Test-Path -LiteralPath (Join-Path $root 'EXECUTED')))
     $j = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json -Depth 30
     $paths = @($j.scripts | ForEach-Object { $_.path })
-    Assert-True 'discovery: four active scripts' ($paths.Count -eq 4) ($paths -join ', ')
+    Assert-True 'discovery: six active scripts' ($paths.Count -eq 6) ($paths -join ', ')
     Assert-True 'discovery: excluded folders left out' (@($paths | Where-Object { $_ -match '^(_archive|tests|tools|portal)/|utilities/' }).Count -eq 0) ($paths -join ', ')
     Assert-True 'discovery: folder walk is warned (no git)' (@($j.warnings | Where-Object { $_.message -match 'git ls-files failed' }).Count -eq 1)
     Assert-True 'discovery: script without a run call warned' (@($j.warnings | Where-Object { $_.file -eq 'security-operations/audit/Get-NoRun.ps1' -and $_.message -match 'no Initialize-MSPRun' }).Count -eq 1)
@@ -253,6 +255,8 @@ try {
     $b = $j.scripts | Where-Object { $_.path -like '*Set-Fixture.ps1' }
     Assert-True 'broken help: still read' ($b.synopsis -eq 'Fixture change script.' -and $b.notes.Version -eq '2.0.0' -and (($b.parameters | Where-Object { $_.name -eq 'Force' }).help -eq 'Do not ask.'))
     Assert-True 'broken help: warning names the line' (@($j.warnings | Where-Object { $_.file -like '*Set-Fixture.ps1' -and $_.message -match 'Get-Help shows no help' -and $_.message -match '"\.old"' }).Count -eq 1)
+    Assert-True 'broken help: an indented valid keyword (.NOTES) is caught too' (@($j.warnings | Where-Object { $_.file -like '*Get-NotesWord.ps1' -and $_.message -match '"\.NOTES"' }).Count -eq 1)
+    Assert-True 'broken help: #Requires before the help is named' (@($j.warnings | Where-Object { $_.file -like '*Get-RequiresFirst.ps1' -and $_.message -match '#Requires -Version 7.0' }).Count -eq 1)
     Assert-True 'risk mismatch header/code warned' (@($j.warnings | Where-Object { $_.file -like '*Set-Fixture.ps1' -and $_.message -match 'Risk Level Elevated differs from the run call Safe' }).Count -eq 1)
     Assert-True 'risk mismatch (second fixture) warned' (@($j.warnings | Where-Object { $_.file -like '*Get-Mismatch.ps1' -and $_.message -match 'differs from the run call' }).Count -eq 1)
 
@@ -275,6 +279,7 @@ try {
     Assert-True 'repository: exit 0' ($r.Code -eq 0) $r.Output
     $k = Get-Content -LiteralPath $out2 -Raw | ConvertFrom-Json -Depth 30
     Assert-True 'repository: no parse errors' (@($k.warnings | Where-Object { $_.message -match 'parse error|could not be read' }).Count -eq 0)
+    Assert-True 'repository: Get-Help reads every active script (D1 and D3 fixed)' (@($k.warnings | Where-Object { $_.message -match 'Get-Help shows no help' }).Count -eq 0) ((@($k.warnings) | ForEach-Object { $_.message }) -join '; ')
     Assert-True 'repository: every script has a catalog ID' (@($k.scripts | Where-Object { -not $_.checkId }).Count -eq 0)
     Assert-True 'repository: no archived script' (@($k.scripts | Where-Object { $_.path -like '_archive/*' }).Count -eq 0)
 }

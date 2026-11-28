@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
     Tests tools/Build-Release.ps1: package contents, checksums and refusals.
@@ -9,7 +8,7 @@
 
       From this checkout   one top folder; README, START-HERE.txt, SHA256SUMS, both data files and
                            the scripts; nothing from _archive, tests, docs, .github, tools,
-                           .playbooks, no Markdown but README, no results or logs; SHA256SUMS matches every
+                           or .playbooks; no Markdown but README, no results or logs; SHA256SUMS matches every
                            file; .sh entries executable; the .sha256 file matches the zip; a second
                            build of the same version is refused without -Force.
       From a copy (no git) the file list comes from the file system; stray result files and
@@ -27,6 +26,7 @@
     Exit code     : 0 all passed, 1 any failure
     Version       : 1.1.0
 #>
+#Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
 [CmdletBinding()]
 param()

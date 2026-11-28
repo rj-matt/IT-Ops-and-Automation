@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
     Reads every active toolkit script (without running it) and writes the raw script catalog
@@ -12,7 +11,7 @@
     and endpoint-systems/utilities/.
 
     PowerShell scripts are read with PowerShell's own parser (the AST): comment-based help,
-    .NOTES fields, the param() block (types, defaults, Mandatory, parameter sets, ValidateSet,
+    the .NOTES fields, the param() block (types, defaults, Mandatory, parameter sets, ValidateSet,
     ValidatePattern, aliases), SupportsShouldProcess, #Requires, the catalog ID and risk level
     given to Initialize-MSPRun, and number ranges given to Test-MSPParameterRange. Nothing is
     dot-sourced, imported or run, and Get-Help is not used (it would load the script).
@@ -38,8 +37,9 @@
     Scope         : Repository files only. No network traffic. Runs no toolkit script.
     Risk Level    : Safe -- writes one JSON file.
     Prerequisites : PowerShell 7 | git (for the list of tracked files; falls back to a folder walk)
-    Version       : 1.0.0
+    Version       : 1.1.0
 #>
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$Root,
@@ -219,12 +219,17 @@ function Read-PowerShellScript {
         # PowerShell discards the whole help block when a line inside it starts with "." followed
         # by a word that is not a help keyword (for example a wrapped line beginning ".old").
         # Get-Help then shows nothing. Read the block directly and say why.
-        $first = @($tokens | Where-Object { $_.Kind -eq 'Comment' } | Select-Object -First 1)
+        $first = @($tokens | Where-Object { $_.Kind -eq 'Comment' -and $_.Text.StartsWith('<#') } | Select-Object -First 1)
         if ($first.Count -gt 0 -and $first[0].Text.StartsWith('<#')) {
             $body = $first[0].Text.Substring(2)
             if ($body.EndsWith('#>')) { $body = $body.Substring(0, $body.Length - 2) }
-            $bad = @(($body -split "`r?`n") | Where-Object { $_ -match '^\s*\.([A-Za-z]+)\b' -and $Matches[1] -notmatch '^(SYNOPSIS|DESCRIPTION|PARAMETER|EXAMPLE|INPUTS|OUTPUTS|NOTES|LINK|COMPONENT|ROLE|FUNCTIONALITY|FORWARDHELPTARGETNAME|FORWARDHELPCATEGORY|REMOTEHELPRUNSPACE|EXTERNALHELP)$' })
-            $why = $(if ($bad.Count -gt 0) { ('a help line starts with "{0}", which PowerShell reads as an unknown help keyword' -f $bad[0].Trim().Split(' ')[0]) } else { 'PowerShell did not accept the help block' })
+            # PowerShell reads any line that starts with "." and a word as a help keyword, even
+            # when indented: an unknown word, or a second .NOTES, discards the whole block.
+            $bad = @(($body -split "`r?`n") | Where-Object { $_ -match '^\s+\.[A-Za-z]+\b' -or ($_ -match '^\.([A-Za-z]+)\b' -and $Matches[1] -notmatch '^(SYNOPSIS|DESCRIPTION|PARAMETER|EXAMPLE|INPUTS|OUTPUTS|NOTES|LINK|COMPONENT|ROLE|FUNCTIONALITY|FORWARDHELPTARGETNAME|FORWARDHELPCATEGORY|REMOTEHELPRUNSPACE|EXTERNALHELP)$') })
+            $before = $scriptText.Substring(0, [Math]::Max(0, $scriptText.IndexOf('<#'))).Trim([char]0xFEFF, ' ', "`r", "`n", "`t")
+            $why = $(if ($bad.Count -gt 0) { ('a help line starts with "{0}", which PowerShell reads as a help keyword' -f $bad[0].Trim().Split(' ')[0]) }
+                elseif ($before) { ('"{0}" comes before the help block; the help must come first' -f ($before -split "`n")[0].Trim()) }
+                else { 'PowerShell did not accept the help block' })
             Add-CatalogWarning -File $Rel -Message ('Get-Help shows no help for this script: {0}. Read from the comment block instead.' -f $why)
             $sectionsPs = [ordered]@{}; $key = $null
             foreach ($l in ($body -split "`r?`n")) {
