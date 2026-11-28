@@ -63,6 +63,27 @@ describe('routing and pages', () => {
     expect(cmd).toHaveTextContent(/Fix the options/);
   });
 
+  it('the Delivery tab lists every method with its status', () => {
+    at('#/tools/Bundle/delivery');
+    expect(screen.getByText('Download package with dependencies')).toBeInTheDocument();
+    expect(screen.getByText('Paste the script text into a shell')).toBeInTheDocument();
+    expect(screen.getAllByText('Not supported').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the builder lists held-back forms with the reason instead of offering them', async () => {
+    at('#/builder/B5?platform=Windows');
+    await screen.findByLabelText('Generated command');
+    expect(screen.getByText('Not offered for this script')).toBeInTheDocument();
+    expect(screen.getByText(/Self-extracting block \(PowerShell\)/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).not.toHaveTextContent(/Self-extracting/);
+  });
+
+  it('validation shows outcomes, never a bare pass for simulated runs', () => {
+    at('#/tools/C5/validation');
+    expect(screen.getAllByText('Simulated only').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Passed$/)).toBeNull();
+  });
+
   it('unknown routes and tools say so', () => {
     at('#/tools/NOPE');
     expect(screen.getByText(/No tool with the ID "NOPE"/)).toBeInTheDocument();
