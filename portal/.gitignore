@@ -6,3 +6,4 @@ public/catalog.json
 public/files/
 coverage/
 *.tsbuildinfo
+public/packages/

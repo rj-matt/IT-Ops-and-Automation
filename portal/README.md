@@ -4,9 +4,11 @@ A static web portal for this toolkit: find a tool, read what it does and how it 
 build the command to run it. It is built from the repository at build time and runs entirely in
 the browser. It never runs a script, has no backend and sends nothing anywhere.
 
-Status: **design prototype** (Overview, Tool Library, tool pages, Command Builder). The other
-sections (Results Analyzer, Runbooks, Compatibility Matrix, Changelog) are not built yet and are
-not shown. See `ARCHITECTURE.md` and `docs/portal/` for decisions and the plan.
+Status: **prototype** (Overview, Tool Library, tool pages with delivery, Command Builder with
+paste blocks). Not deployed: hosting with Entra sign-in is proposed in
+`docs/portal/hosting-options.md`. Results Analyzer, Runbooks, Compatibility Matrix and Changelog
+are not built yet (see `docs/portal/remaining-surfaces-audit.md`). Decisions: `ARCHITECTURE.md`;
+delivery: `docs/portal/delivery.md`.
 
 ## Local development
 
@@ -26,7 +28,7 @@ npm run check          # catalog, type check, tests, production build
 pwsh -NoProfile -File ../tests/Test-PortalCatalog.ps1   # extractor tests
 ```
 
-`AH_BASE=/ npm run build` builds for a root path instead of the GitHub Pages project path.
+`AH_BASE=/ npm run build` builds for a root path (the default base is a project sub-path).
 
 ## How the catalog is made
 
