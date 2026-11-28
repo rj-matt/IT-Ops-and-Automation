@@ -11,7 +11,7 @@
 import type { Platform, ScriptParameter, ScriptVariant, Tool } from '../types/catalog';
 import { normalizeName } from './names';
 
-export type ContextId = 'powershell-file' | 'powershell-session' | 'rmm-windows' | 'pwsh' | 'bash' | 'rmm-unix';
+export type ContextId = 'powershell-file' | 'powershell-session' | 'rmm-windows' | 'pwsh' | 'bash' | 'rmm-unix' | 'paste-windows' | 'paste-unix';
 
 export interface ExecutionContext {
   id: ContextId;
@@ -50,6 +50,16 @@ export const CONTEXTS: Record<ContextId, ExecutionContext> = {
     description: 'Paste into Terminal in the toolkit folder. Scripts run with bash, so they do not need to be executable.',
     documentedIn: 'README.md, Home Network Audit Runbook (Macs, Linux computers)',
   },
+  'paste-windows': {
+    id: 'paste-windows', label: 'Self-extracting block (PowerShell)', viaFile: true, rmm: false,
+    description: 'One block to paste into a remote PowerShell session on the computer: it writes the script to a new TEMP folder, checks its SHA-256, runs it as a file with these options, then removes the folder.',
+    documentedIn: 'docs/portal/delivery.md (portal form; see its verification status)',
+  },
+  'paste-unix': {
+    id: 'paste-unix', label: 'Self-extracting block (bash)', viaFile: false, rmm: false,
+    description: 'One block to paste into a remote terminal on the computer: it writes the script to a new temporary folder, checks its SHA-256, runs it with bash with these options, then removes the folder.',
+    documentedIn: 'docs/portal/delivery.md (portal form; see its verification status)',
+  },
   'rmm-unix': {
     id: 'rmm-unix', label: 'RMM shell step (macOS / Linux)', viaFile: false, rmm: true,
     description: 'A shell-command step of an RMM agent procedure, run as root. Copy the toolkit to the device first.',
@@ -57,12 +67,36 @@ export const CONTEXTS: Record<ContextId, ExecutionContext> = {
   },
 };
 
+/** Delivery status of a method on a platform, from the catalog. */
+export function deliveryOf(variant: ScriptVariant, platform: Platform, id: string) {
+  return variant.delivery?.[platform]?.find((d) => d.id === id);
+}
+
+const usable = (status?: string) => status === 'supported' || status === 'conditional';
+
+/** Contexts the builder offers, in order. Unsupported or unverified forms are not offered. */
 export function contextsFor(variant: ScriptVariant, platform: Platform): ExecutionContext[] {
-  if (variant.language === 'bash') return [CONTEXTS.bash, ...(variant.supportsRmm ? [CONTEXTS['rmm-unix']] : [])];
+  const rmm = usable(deliveryOf(variant, platform, 'rmm')?.status ?? (variant.supportsRmm ? 'supported' : 'unsupported'));
+  const paste = usable(deliveryOf(variant, platform, 'paste')?.status);
+  if (variant.language === 'bash') return [CONTEXTS.bash, ...(paste ? [CONTEXTS['paste-unix']] : []), ...(rmm ? [CONTEXTS['rmm-unix']] : [])];
   if (platform === 'Windows') {
-    return [CONTEXTS['powershell-file'], CONTEXTS['powershell-session'], ...(variant.supportsRmm ? [CONTEXTS['rmm-windows']] : [])];
+    return [CONTEXTS['powershell-file'], CONTEXTS['powershell-session'], ...(paste ? [CONTEXTS['paste-windows']] : []), ...(rmm ? [CONTEXTS['rmm-windows']] : [])];
   }
   return [CONTEXTS.pwsh];
+}
+
+/** Contexts that exist for this script but are held back, with the reason (shown, not offered). */
+export function heldContexts(variant: ScriptVariant, platform: Platform): { context: ExecutionContext; status: string; reasons: string[] }[] {
+  const out: { context: ExecutionContext; status: string; reasons: string[] }[] = [];
+  const paste = deliveryOf(variant, platform, 'paste');
+  if (paste && !usable(paste.status) && paste.status !== 'not-applicable') {
+    out.push({ context: CONTEXTS[variant.language === 'bash' ? 'paste-unix' : 'paste-windows'], status: paste.status, reasons: paste.reasons });
+  }
+  const rmm = deliveryOf(variant, platform, 'rmm');
+  if (rmm && !usable(rmm.status) && variant.supportsRmm) {
+    out.push({ context: CONTEXTS[variant.language === 'bash' ? 'rmm-unix' : 'rmm-windows'], status: rmm.status, reasons: rmm.reasons });
+  }
+  return out;
 }
 
 export interface BuilderSettings {
@@ -104,6 +138,8 @@ export interface Issue {
 
 export interface BuildResult {
   command: string | null;
+  /** the quoted arguments alone (for paste blocks) */
+  args: string[];
   errors: Issue[];
   warnings: string[];
   notes: string[];
@@ -157,7 +193,7 @@ export function restrictionIn(p: ScriptParameter, ctx: ExecutionContext): string
 type Shell = 'powershell' | 'cmd' | 'sh';
 
 function shellOf(ctx: ContextId): Shell {
-  if (ctx === 'powershell-file' || ctx === 'powershell-session') return 'powershell';
+  if (ctx === 'powershell-file' || ctx === 'powershell-session' || ctx === 'paste-windows') return 'powershell';
   if (ctx === 'rmm-windows') return 'cmd';
   return 'sh';
 }
@@ -331,11 +367,13 @@ export function buildCommand(input: BuildInput): BuildResult {
     notes.push(`Microsoft 365 role needed: ${tool.privileges ?? 'see the tool page'}.`);
   }
   for (const c of tool.constraints) notes.push(c.text);
+  if (context === 'paste-windows' || context === 'paste-unix') notes.push('The block checks each file’s SHA-256 before running anything, and removes its temporary folder afterwards. Results you ask for with -OutputPath / --output stay where you put them.');
   if (ctx.rmm) notes.push('RMM mode: no prompts, the JSON result is saved to the fixed results folder, the last output line is the summary, and the exit code follows the findings (0 OK, 1 WARN, 2 FAIL, 3 ERROR or not run).');
 
   // toolkit folders from the settings must be passable too
   const root = context === 'rmm-windows' ? settings.rmmWindowsRoot : context === 'rmm-unix' ? settings.rmmUnixRoot
-    : context === 'powershell-file' || context === 'powershell-session' ? settings.windowsRoot : settings.unixRoot;
+    : context === 'powershell-file' || context === 'powershell-session' ? settings.windowsRoot
+      : context === 'paste-windows' || context === 'paste-unix' ? '' : settings.unixRoot;
   if (root) {
     const problem = unsafeValue(root, shell);
     if (problem) errors.push({ message: `Toolkit folder (Settings): ${problem}` });
@@ -377,10 +415,16 @@ export function buildCommand(input: BuildInput): BuildResult {
         command = `${input.platform === 'macOS' ? '/bin/bash' : 'bash'} ${quote(path, 'sh')}${tail}; echo "EXIT=$?"`;
         break;
       }
+      case 'paste-windows':
+        command = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <temp folder>\\${variant.fileName}${tail}`;
+        break;
+      case 'paste-unix':
+        command = `${settings.useSudo ? 'sudo ' : ''}bash <temp folder>/${variant.fileName}${tail}`;
+        break;
     }
   }
 
-  return { command, errors, warnings: [...new Set(warnings)], notes: [...new Set(notes)], explanation };
+  return { command, args, errors, warnings: [...new Set(warnings)], notes: [...new Set(notes)], explanation };
 }
 
 function firstSentence(text: string): string {

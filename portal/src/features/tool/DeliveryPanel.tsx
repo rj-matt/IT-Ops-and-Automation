@@ -1,0 +1,69 @@
+import { Link } from 'react-router-dom';
+import { CircleCheck, CircleDashed, CircleMinus, CircleSlash, Clock, Download, PackageOpen, SquareTerminal } from 'lucide-react';
+import type { DeliveryMethod, DeliveryStatus, Platform, ScriptVariant, Tool } from '../../types/catalog';
+import { Badge } from '../../components/ui/badge';
+import { buttonVariants } from '../../components/ui/button';
+import { formatBytes } from '../../lib/utils';
+
+const LABEL: Record<DeliveryMethod['id'], string> = {
+  command: 'Generate execution command',
+  paste: 'Copy configured script (self-extracting block)',
+  'raw-paste': 'Paste the script text into a shell',
+  download: 'Download standalone script',
+  package: 'Download package with dependencies',
+  rmm: 'RMM execution',
+  'remote-shell': 'Remote shell on the endpoint',
+};
+
+const STATUS: Record<DeliveryStatus, { label: string; tone: 'pass' | 'warn' | 'skip' | 'fail' | 'neutral'; icon: typeof CircleCheck }> = {
+  supported: { label: 'Supported', tone: 'pass', icon: CircleCheck },
+  conditional: { label: 'With conditions', tone: 'warn', icon: CircleDashed },
+  pending: { label: 'Pending verification', tone: 'skip', icon: Clock },
+  unsupported: { label: 'Not supported', tone: 'fail', icon: CircleSlash },
+  'not-applicable': { label: 'Not applicable', tone: 'neutral', icon: CircleMinus },
+};
+
+const ORDER: DeliveryMethod['id'][] = ['command', 'paste', 'package', 'download', 'rmm', 'remote-shell', 'raw-paste'];
+
+export function DeliveryStatusBadge({ status }: { status: DeliveryStatus }) {
+  const s = STATUS[status];
+  const Icon = s.icon;
+  return <Badge tone={s.tone}><Icon />{s.label}</Badge>;
+}
+
+export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant: ScriptVariant; platform: Platform }) {
+  const methods = [...(variant.delivery[platform] ?? [])].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const pkg = variant.packages[platform];
+  const base = import.meta.env.BASE_URL;
+  const canPaste = methods.some((m) => m.id === 'paste' && (m.status === 'supported' || m.status === 'conditional'));
+  return (
+    <div>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Link to={`/builder/${tool.id}?platform=${platform}`} className={buttonVariants({ variant: 'primary' })}><SquareTerminal />{canPaste ? 'Build command or paste block' : 'Build command'}</Link>
+        {pkg && <a href={`${base}${pkg.path}`} download className={buttonVariants({ variant: 'secondary' })}><PackageOpen />Package <span className="font-mono text-[11px] text-fg-3">{formatBytes(pkg.bytes)}</span></a>}
+        <a href={`${base}${variant.downloadPath}`} download={variant.fileName} className={buttonVariants({ variant: 'ghost' })}><Download />{variant.fileName}</a>
+        <span className="text-[12.5px] text-fg-3">
+          Runs on {tool.runOn === 'technician' ? 'the technician’s computer' : tool.runOn === 'either' ? 'any computer with the results' : 'the computer being checked'}.
+        </span>
+      </div>
+      <div className="divide-y divide-line border-y border-line">
+        {methods.map((m) => (
+          <div key={m.id} className="grid grid-cols-[minmax(0,240px)_150px_minmax(0,1fr)] gap-x-6 gap-y-1 py-3 max-md:grid-cols-1">
+            <div className="text-[14px] font-medium text-fg">{LABEL[m.id]}</div>
+            <div><DeliveryStatusBadge status={m.status} /></div>
+            <div className="text-[13px] leading-relaxed text-fg-2">
+              <p>{m.summary}</p>
+              {m.reasons.length > 0 && <ul className="mt-1 space-y-0.5 text-[12.5px] text-fg-3">{m.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {pkg && (
+        <p className="mt-4 text-[12.5px] text-fg-3">
+          Package <span className="font-mono">{pkg.path.split('/').pop()}</span>: {pkg.files.join(', ')}. <span className="font-mono">sha256 {pkg.sha256.slice(0, 16)}…</span>
+        </p>
+      )}
+      <p className="mt-2 text-[12.5px] text-fg-3">Statuses come from the script’s code and the README (see <span className="font-mono">docs/portal/delivery.md</span>); “Pending verification” forms are held back until hand-tested on that platform.</p>
+    </div>
+  );
+}

@@ -1,11 +1,12 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { AlertTriangle, Ban, Info, Plus, ShieldAlert, Terminal, X } from 'lucide-react';
 import type { Platform, ScriptParameter, ScriptVariant, Tool } from '../../types/catalog';
 import { useSettings } from '../../app/settings';
 import {
-  CONTEXTS, buildCommand, contextsFor, initialValues, isRequired, isRmmParam, parametersFor, restrictionIn,
+  CONTEXTS, buildCommand, contextsFor, heldContexts, initialValues, isRequired, isRmmParam, parametersFor, restrictionIn,
   type ContextId, type Values,
 } from '../../lib/command';
+import { bashBlock, powershellBlock, type PasteFile } from '../../lib/paste';
 import { normalizeName } from '../../lib/names';
 import { Input, Select } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
@@ -63,12 +64,40 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
     () => buildCommand({ tool, variant, platform, context, parameterSet: set, values, settings: settings.builder }),
     [tool, variant, platform, context, set, values, settings.builder],
   );
+  const held = heldContexts(variant, platform);
+  const isPaste = context === 'paste-windows' || context === 'paste-unix';
+  const [block, setBlock] = useState<{ text: string | null; error: string | null }>({ text: null, error: null });
+
+  useEffect(() => {
+    if (!isPaste || result.errors.length) { setBlock({ text: null, error: null }); return; }
+    let cancelled = false;
+    const load = async (path: string, sha?: string): Promise<PasteFile> => {
+      const r = await fetch(`${import.meta.env.BASE_URL}files/${path}`);
+      if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+      const bytes = new Uint8Array(await r.arrayBuffer());
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map((b) => b.toString(16).padStart(2, '0')).join('');
+      if (sha && digest !== sha) throw new Error(`${path}: the published file does not match the catalog`);
+      return { name: path.split('/').pop()!, bytes, sha256: digest };
+    };
+    Promise.all([load(variant.path, variant.sha256), ...variant.dataFiles.map((d) => load(d))])
+      .then((files) => {
+        if (cancelled) return;
+        const h = { toolId: tool.id, version: variant.version };
+        const text = context === 'paste-windows'
+          ? powershellBlock(files, variant.fileName, result.args, h)
+          : bashBlock(files, variant.fileName, result.args, h, { sudo: settings.builder.useSudo });
+        setBlock({ text, error: null });
+      })
+      .catch((e: unknown) => { if (!cancelled) setBlock({ text: null, error: e instanceof Error ? e.message : String(e) }); });
+    return () => { cancelled = true; };
+  }, [isPaste, context, result.args.join('\u0000'), result.errors.length, variant, tool.id, settings.builder.useSudo]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const errorFor = (name: string) => result.errors.filter((e) => e.param === name).map((e) => e.message);
   const setValue = (name: string, v: Values[string]) => setValues((s) => ({ ...s, [name]: v }));
 
   const rootKey = context === 'rmm-windows' ? 'rmmWindowsRoot' : context === 'rmm-unix' ? 'rmmUnixRoot'
     : context === 'powershell-file' || context === 'powershell-session' ? 'windowsRoot' : 'unixRoot';
-  const shellLang = context === 'bash' || context === 'rmm-unix' || context === 'pwsh' ? 'bash' : 'powershell';
+  const shellLang = context === 'bash' || context === 'rmm-unix' || context === 'pwsh' || context === 'paste-unix' ? 'bash' : 'powershell';
 
   return (
     <div className="grid flex-1 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -81,16 +110,29 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
                 {contexts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </Select>
             </label>
+            {!isPaste && (
             <label className="block">
               <span className="ah-label">Toolkit folder</span>
               <Input className="mt-1 font-mono text-[12px]" value={settings.builder[rootKey]} spellCheck={false}
                 placeholder={ctx.rmm ? '' : 'current folder'}
                 onChange={(e) => update({ builder: { ...settings.builder, [rootKey]: e.target.value } })} />
             </label>
+            )}
           </div>
           <p className="mt-2.5 text-[12.5px] text-fg-2">{ctx.description}</p>
+          {(variant.delivery[platform] ?? []).filter((d) => (d.id === 'paste' && isPaste) || (d.id === 'rmm' && ctx.rmm)).flatMap((d) => d.reasons).map((r) => (
+            <p key={r} className="mt-1 text-[12px] text-fg-3">{r}</p>
+          ))}
           <p className="mt-1 font-mono text-[10.5px] text-fg-3">Form documented in {ctx.documentedIn}</p>
-          {context === 'bash' && (
+          {held.length > 0 && (
+            <div className="mt-3 border-l-2 border-line-strong pl-3">
+              <div className="ah-label mb-1">Not offered for this script</div>
+              {held.map((h) => (
+                <p key={h.context.id} className="text-[12.5px] text-fg-3"><span className="text-fg-2">{h.context.label}</span> · {h.status === 'pending' ? 'pending verification' : 'not supported'}: {h.reasons[0]}</p>
+              ))}
+            </div>
+          )}
+          {(context === 'bash' || context === 'paste-unix') && (
             <label className="mt-3 flex items-center gap-2 text-[13px] text-fg-2">
               <Switch checked={settings.builder.useSudo} onCheckedChange={(v) => update({ builder: { ...settings.builder, useSudo: v } })} />
               Run with sudo {tool.elevation === 'recommended' ? '(more complete results)' : tool.elevation === 'required' ? '(required for changes)' : ''}
@@ -188,11 +230,23 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
         <section className="overflow-hidden rounded-md border border-line-strong bg-bg" aria-label="Generated command" aria-live="polite">
           <div className="flex h-10 items-center gap-2 border-b border-line bg-surface px-3">
             <Terminal className="size-3.5 text-teal" />
-            <span className="text-[12.5px] font-medium text-fg">Command</span>
+            <span className="text-[12.5px] font-medium text-fg">{isPaste ? 'Paste block' : 'Command'}</span>
             <span className="font-mono text-[11px] text-fg-3">{ctx.label}</span>
-            {result.command && <CopyButton text={result.command} label="Copy command" className="ml-auto" />}
+            {result.command && !isPaste && <CopyButton text={result.command} label="Copy command" className="ml-auto" />}
+            {isPaste && block.text && <CopyButton text={block.text} label="Copy block" className="ml-auto" />}
           </div>
-          {result.command ? (
+          {result.command && isPaste ? (
+            block.error ? <div className="px-4 py-4 text-[13px] text-fail">{block.error}</div>
+              : !block.text ? <div className="px-4 py-4 text-[13px] text-fg-3" role="status">Preparing the block…</div>
+                : (
+                  <div>
+                    <div className="border-b border-line px-4 py-2 text-[12px] text-fg-3">
+                      {block.text.split('\n').length} lines · runs: <span className="font-mono text-fg-2">{result.command}</span>
+                    </div>
+                    <pre className="max-h-[46vh] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.6] text-fg">{block.text.split('\n').slice(0, 8).join('\n')}{'\n'}<span className="text-fg-3">… {block.text.split('\n').length - 14} lines of encoded script …</span>{'\n'}{block.text.split('\n').slice(-7).join('\n')}</pre>
+                  </div>
+                )
+          ) : result.command ? (
             <pre className="whitespace-pre-wrap break-all px-4 py-4 font-mono text-[13px] leading-[1.75] text-fg">
               <Highlighted code={result.command} language={shellLang} />
             </pre>
