@@ -10,7 +10,7 @@ tools/Export-PortalCatalog.ps1 (pwsh 7) -> raw-catalog.json               |
             v                                                             v
 portal/scripts/build-catalog.ts (Node) -> public/catalog.json + public/files/<repo path>
             v
-React + TypeScript + Vite static app (HashRouter) -> GitHub Pages (workflow: not added yet)
+React + TypeScript + Vite static app (HashRouter) -> authenticated static host (to be approved)
 ```
 
 Stack: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui patterns on Radix primitives
@@ -38,6 +38,26 @@ needs them.
 | A13 | Brand artwork (masthead, domain cards) is drawn in SVG to the brand kit's art direction (navy planes, blue/teal light, ~40° diagonal bands, fine grain). | No photography was supplied; stock imagery is excluded by the kit. Replace the components in `src/components/art.tsx` with commissioned images later (same aspect ratios). |
 | A14 | Navigation shows only built sections (Overview, Tool Library, Command Builder). | Brand kit 7 / approval checkpoint. Favorites and History are not in the approved scope. |
 
+| A15 | **Delivery methods are data**, worked out per tool and platform at build time (`scripts/delivery.ts`) from code facts, the README catalog and README sentences quoted in `supplement.yml` (the build fails if a quote disappears). The UI only displays them. | No frontend change when a script is added or its capabilities change; no silent drift from the README. |
+| A16 | **Raw paste is never offered**; the "copy configured script" method is a self-extracting block (Base64 / quoted heredoc, SHA-256 check before running, wrapped so it cannot end the session). | Every script ends with `exit`; parameters only bind when run as a file. |
+| A17 | A delivery form that is not verified on a platform is **held back and shown with the reason** (paste blocks on Windows and macOS until hand tests D-1/D-2; RMM for D2/D3). Verification status lives in `supplement.yml`, changed by the owner after a hand test. | "Restrict to documented and verified execution forms." |
+| A18 | **Validation outcome and validation method are separate fields** (passed / failed / skipped / untested / simulated vs real run / CI / mocked / stubbed), plus the recorded limitation. | A mocked or skipped run must never read as "passed on real systems". |
+| A19 | **Release approval is separate from validation**: membership in a release is read from the git tags (script version at each tag); nothing about validation implies a release or the reverse. | Requirement 4. |
+| A20 | **Per-tool packages** are built from the catalog (script, data files, `SHA256SUMS`; bundles include A1-A8 and A9 for that platform). | Delivery without GitHub; same files as the repository at the built commit. |
+| A21 | **Host-agnostic, auth at the edge**: the app has no sign-in code and only relative URLs; access control is the host's job (see `docs/portal/hosting-options.md`). | Authenticated hosting or a different origin later needs no application change. |
+
+### Sources of truth (nothing is entered twice)
+
+| Fact | Lives in | Portal reads it from |
+|---|---|---|
+| Script purpose, options, version, risk, help | The script | AST / header (extractor) |
+| Platforms, privileges, dependencies | README Script Catalog | Build |
+| Validation status | `docs/toolkit-review/final-summary.md` | Build |
+| RMM / remote-shell limits documented in prose | README | `supplement.yml` **quotes** them; the build verifies each quote |
+| Releases | git tags | Build |
+| Archived scripts | `_archive/README.md` | Build |
+| Card titles, domain descriptions, traffic notes, workflow drafts, paste verification | `portal/catalog/supplement.yml` (portal-only facts) | Build; unknown IDs fail the build |
+
 ## Deviations from the brief
 
 - **Playbooks → Runbooks** (D3): none exist; runbooks will be the README's own procedures.
@@ -53,10 +73,11 @@ needs them.
 
 - Bash parameter metadata comes from header text (marked "help-text"); the PowerShell AST is exact.
 - Validation status is as current as `final-summary.md` (shown with its date); live CI is not queried.
-- Two scripts' help is invisible to `Get-Help` (a wrapped help line starts with `.old` / `.reg`):
-  D1 `Clear-WindowsUpdateCache.ps1` and D3 `Reset-OutlookProfile.ps1`. The extractor reads the
-  block anyway and warns. A one-line rewrap in each script fixes it (not changed here).
-- **Public site**: GitHub Pages is public. The organization name ("Bay Computing", `src/brand.ts`)
-  and everything in the catalog become public on deploy. Decide before enabling Pages.
+- D1 and D3 help blocks (unreadable by `Get-Help`) were fixed on 2026-11-27; the extractor still
+  names the cause if it recurs.
+- **Hosting**: GitHub Pages (public) is no longer the plan; internal, Entra-authenticated hosting
+  is proposed in `docs/portal/hosting-options.md` and awaits approval. Nothing is deployed.
+- Paste blocks are verified automatically on Linux (bash) and for the PowerShell mechanics under
+  pwsh 7; Windows PowerShell 5.1 and macOS bash 3.2 need hand tests D-1 and D-2.
 - The sidebar version is the portal package version (`package.json`); the toolkit has no
   single version number other than release tags.
