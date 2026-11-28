@@ -1,0 +1,333 @@
+# Automation Hub: supplementary metadata.
+#
+# Only what the repository does not already say. Everything else (purpose, parameters, risk,
+# versions, platforms, validation) is read from the scripts, README.md and
+# docs/toolkit-review/final-summary.md at build time. The build fails if this file names a tool
+# ID that does not exist, and warns about active tools that have no displayName here.
+#
+# Sections
+#   displayNames    Short card titles. The scripts' synopses are often a full sentence.
+#   quickAccess     Tools shown first on the Overview.
+#   networkTraffic  Which options send traffic beyond the computer (from the README catalog
+#                   "Risk" column and the hand-test table "7. Active network"). option: null =
+#                   the default run sends it.
+#   constraints     Rules documented in prose that the code does not declare.
+#   builder         Command-builder limits for invocation forms not verified by hand.
+#   symptoms        Troubleshooting scenarios -> ordered tools. NEW guidance written for the
+#                   portal from the scripts' Purpose / Use Case fields; each stays
+#                   "reviewed: false" (shown as Draft) until the owner has reviewed it.
+
+displayNames:
+  A1: Endpoint security status
+  A2: Local network map
+  A3: Wi-Fi security audit
+  A4: Open port scan
+  A5: Browser security check
+  A6: Update compliance and end of support
+  A7: Router security check
+  A8: Device and software inventory
+  A9: Security audit report (HTML)
+  Bundle: Home audit bundle
+  B1: Client health snapshot
+  B2: Network connectivity report
+  B3: Recent critical errors
+  B4: Restart common services
+  B5: Disk space report
+  B6: Performance snapshot
+  C1: Mailbox status (Exchange Online)
+  C2: License report (Microsoft 365)
+  C3: Suspicious activity triage
+  C4: Microsoft 365 security posture
+  C5: Account compromise triage
+  D1: Clear Windows Update cache
+  D2: Reset network stack
+  D3: Reset Outlook profile
+  E1: Local administrator report
+  E2: Installed software report
+  E3: Backup recency
+  E4: Server health report
+  RC4: Kerberos RC4 usage (domain controllers)
+  IdleLock: Inactivity lock timeout
+
+quickAccess: [B1, B6, B2, B5, A1, C5, C1, Bundle]
+
+# One- or two-line descriptions for the homepage domain cards, written from the tools each
+# domain folder holds (update them when a domain gains a new kind of tool).
+domains:
+  endpoint-systems: Workstation health, storage, performance, event logs, updates, software and administrator audits, and safe service and cache fixes.
+  core-infrastructure: Local networks, Wi-Fi and routers, backups, and Windows and Linux server health.
+  cloud-services: Microsoft 365 mailboxes, licenses and tenant security posture, and Outlook profile repair.
+  security-operations: Endpoint security, open ports, suspicious activity, account compromise triage, Kerberos and lock hardening, and the home audit bundle.
+
+networkTraffic:
+  A2:
+    - { option: null, sends: "Ping sweep and name lookups on the local subnet (not with -Passive / --passive)" }
+  A4:
+    - { option: ScanLan, sends: "Ping and TCP probes of 11 ports on each device of the local subnet" }
+  A6:
+    - { option: Online, sends: "Asks the update servers (Microsoft Update, Apple, package servers, Snap Store)" }
+  A7:
+    - { option: null, sends: "HTTP/TCP requests to the router and one SSDP multicast (no logins)" }
+  B2:
+    - { option: null, sends: "Ping to the gateway, DNS lookups, TCP 443 and HTTP(S) to test sites (not with -Passive / --passive)" }
+  D2:
+    - { option: null, sends: "Pre-flight connectivity probes: gateway ping, DNS lookup, TCP connection (not with -SkipConnectivityTest)" }
+  Bundle:
+    - { option: null, sends: "A2 ping sweep and name lookups, A7 router checks (not with -Passive / --passive)" }
+    - { option: ScanLan, sends: "A4 port probes of local devices" }
+    - { option: OnlineUpdateSearch, sends: "A6 asks the update servers" }
+    - { option: online, sends: "A6 asks the update servers" }
+  C1:
+    - { option: null, sends: "Signs in to Microsoft 365 and reads Exchange Online" }
+  C2:
+    - { option: null, sends: "Signs in to Microsoft 365 and reads Microsoft Graph" }
+  C4:
+    - { option: null, sends: "Signs in to Microsoft 365 and reads Microsoft Graph and Exchange Online" }
+  C5:
+    - { option: null, sends: "Signs in to Microsoft 365 and reads Microsoft Graph and Exchange Online" }
+
+constraints:
+  - tool: A2
+    kind: note
+    params: [Passive, SkipPing, SkipNameLookup]
+    text: "-Passive is the same as -SkipPing -SkipNameLookup."
+    source: Get-HomeNetworkMap.ps1 .PARAMETER Passive
+  - tool: D2
+    kind: note
+    params: [Rmm]
+    text: "D2 always refuses in RMM mode, even with -Force: the reset cuts off the RMM agent's connection and needs a restart."
+    source: README.md, Running from an RMM
+  - tool: D3
+    kind: note
+    params: [Rmm]
+    text: "D3 refuses under SYSTEM even with -Force: it needs the signed-in user's own Outlook profile. Run it as the user."
+    source: README.md, Running from an RMM
+  - tool: A7
+    kind: note
+    params: [Rmm]
+    text: "In RMM mode A7 only runs with -ActiveNetwork; without it, it records SKIPPED and exits 3."
+    source: README.md, Running from an RMM
+  - tool: C2
+    kind: note
+    params: []
+    text: "The first sign-in in a tenant grants tenant-wide admin consent to Microsoft Graph Command Line Tools. In a client tenant, get the client's approval first and note it in the ticket."
+    source: README.md, Microsoft 365 (C1, C2, C4, C5)
+  - tool: C4
+    kind: note
+    params: []
+    text: "The first sign-in in a tenant grants tenant-wide admin consent to Microsoft Graph Command Line Tools. In a client tenant, get the client's approval first and note it in the ticket."
+    source: README.md, Microsoft 365 (C1, C2, C4, C5)
+  - tool: C5
+    kind: note
+    params: []
+    text: "The first sign-in in a tenant grants tenant-wide admin consent to Microsoft Graph Command Line Tools. In a client tenant, get the client's approval first and note it in the ticket."
+    source: README.md, Microsoft 365 (C1, C2, C4, C5)
+  - tool: RC4
+    kind: note
+    params: [OutputPath]
+    text: "Its tables hold account names: use -OutputPath only with a folder outside the toolkit, a repository or a USB stick that moves between clients."
+    source: README.md, RC4 audit
+  - tool: A9
+    kind: note
+    params: [Rmm]
+    text: "A9 has no RMM mode (it builds the HTML report from collected results)."
+    source: README.md, Running from an RMM
+
+builder:
+  # B4 -Services is a [string[]] with [ValidateSet]. Under "powershell.exe -File" a list arrives
+  # as ONE string ("Spooler,BITS"), which ValidateSet may reject before the script's own comma
+  # split runs. Not verified by hand: until it is, the builder offers one value at a time there.
+  - tool: B4
+    param: Services
+    contexts: [powershell-file, rmm-windows]
+    restriction: single-value
+    reason: "A list of services through powershell.exe -File has not been verified. Choose one service, or All."
+
+symptoms:
+  - id: email-not-received
+    title: User cannot receive email
+    keywords: [email, mail, inbox, not receiving, missing messages, mailbox full, quota, outlook]
+    summary: Check the mailbox itself first (size, rules, forwarding), then rule out tampering, then the Outlook client.
+    steps:
+      - { tool: C1, why: "Mailbox size and quota, archive, holds, forwarding and hiding rules, devices and delegates in one read." }
+      - { tool: C5, why: "If C1 shows forwarding or rules nobody recognises: checks the account for signs of compromise." }
+      - { tool: D3, why: "Only if mail arrives in Outlook on the web but the Outlook desktop app will not open or sync." }
+    notCovered: "No tool traces inbound message delivery or reads transport rules. Use message trace in the Exchange admin center."
+    reviewed: false
+
+  - id: slow-computer
+    title: Computer is running slowly
+    keywords: [slow, performance, freezing, lag, high cpu, memory, disk 100, sluggish]
+    summary: Measure while it is slow, then check disk space, health and recent errors.
+    steps:
+      - { tool: B6, why: "Samples CPU, memory and disk while the PC is slow and names known causes (scans, updates, indexing, full disk)." }
+      - { tool: B5, why: "A nearly full system disk slows everything down; shows where the space went." }
+      - { tool: B1, why: "Uptime, pending restart and waiting updates." }
+      - { tool: B3, why: "Crashes, disk errors and service failures in the last 48 hours." }
+      - { tool: C3, why: "If unknown programs appear in B6's top processes or startup list." }
+    reviewed: false
+
+  - id: vpn-failure
+    title: VPN connectivity failure
+    keywords: [vpn, tunnel, remote access, cannot connect remotely]
+    summary: The toolkit has no VPN check. Confirm the underlying connection works before looking at the VPN itself.
+    steps:
+      - { tool: B2, why: "Tests adapter, address, gateway, DNS, internet and web in order and names the first failing layer." }
+    notCovered: "No tool tests a VPN client, tunnel or VPN server. If B2 passes every layer, troubleshoot the VPN client directly."
+    reviewed: false
+
+  - id: unexpected-local-admins
+    title: Unexpected local administrator accounts
+    keywords: [admin, administrator, local admin, sudo, privileges, accounts, unknown user]
+    summary: List who has admin rights, then look for signs of tampering.
+    steps:
+      - { tool: E1, why: "Who has admin rights: too many, built-in/root, unused, orphaned entries, LAPS, sudo rules." }
+      - { tool: A8, why: "Accounts with last sign-in, and remote-access tools installed." }
+      - { tool: C3, why: "Startup items and programs from unusual folders, if an account looks planted." }
+    reviewed: false
+
+  - id: missing-m365-licenses
+    title: Missing Microsoft 365 licenses
+    keywords: [license, licence, m365, office 365, subscription, service plan, unlicensed]
+    summary: One read of the user's licenses and service plans.
+    steps:
+      - { tool: C2, why: "Licenses, service-plan problems, disabled accounts holding licenses, subscriptions.", options: "-UserPrincipalName for one user, -All for the tenant" }
+    reviewed: false
+
+  - id: endpoint-security
+    title: Endpoint security concerns
+    keywords: [security, antivirus, firewall, encryption, bitlocker, filevault, protected, hardening]
+    summary: Start with the protection status, then updates and anything that looks tampered with.
+    steps:
+      - { tool: A1, why: "Antivirus, firewall, disk encryption, admins, sign-in settings, platform protections." }
+      - { tool: A6, why: "Whether the OS still gets security updates and when it last did." }
+      - { tool: C3, why: "First-look triage for signs of tampering (not an antivirus or EDR)." }
+      - { tool: A4, why: "Listening ports and risky services reachable from the network." }
+      - { tool: Bundle, why: "For a full home audit: runs A1-A8 into one results folder." }
+    reviewed: false
+
+  - id: dns-failure
+    title: DNS resolution failure
+    keywords: [dns, name resolution, website not found, cannot resolve, nslookup]
+    summary: Find the failing layer, restart the DNS cache, and only then reset the network stack.
+    steps:
+      - { tool: B2, why: "Confirms DNS is the failing layer (and not the adapter or gateway)." }
+      - { tool: B4, why: "Restarts the DNS cache service (Windows Dnscache, macOS mDNSResponder flush, Linux systemd-resolved). Changes something: -WhatIf first." }
+      - { tool: D2, why: "Windows only, last resort: resets Winsock and TCP/IP; needs a restart and is not fully reversible." }
+    reviewed: false
+
+  - id: windows-update
+    title: Windows Update issues
+    keywords: [windows update, updates failing, patch, stuck update, 0x80070002, wuauserv]
+    summary: Check update status and disk space before clearing anything.
+    steps:
+      - { tool: A6, why: "Last update, pending updates, restart needed, and whether the Windows version is still supported." }
+      - { tool: B5, why: "Updates often fail for lack of space; measures the update cache too." }
+      - { tool: B4, why: "Restarts the Windows Update and BITS services. Changes something: -WhatIf first." }
+      - { tool: D1, why: "Renames (never deletes) the update caches when a restart has not helped." }
+    reviewed: false
+
+  - id: service-failures
+    title: Service failures
+    keywords: [service, crashed service, stopped service, spooler, printing, service failed]
+    summary: Find which service failed, then restart it if it is on the allow-list.
+    steps:
+      - { tool: B3, why: "Service failures, crashes and unexpected shutdowns in the event logs / journal." }
+      - { tool: B4, why: "Restarts allow-listed services only (printing, Windows Update, DNS cache). Changes something: -WhatIf first." }
+      - { tool: E4, why: "On servers: stopped automatic services, roles and recent events." }
+    notCovered: "B4 restarts only its allow-list. No tool restarts other services."
+    reviewed: false
+
+  - id: account-lockouts
+    title: Account lockouts
+    keywords: [lockout, locked out, account locked, password, sign-in failures, 4740]
+    summary: There is no lockout tool. For Microsoft 365 accounts, the sign-in history is the closest evidence.
+    steps:
+      - { tool: C5, why: "Lists the user's recent Microsoft 365 sign-ins and failed-MFA patterns (needs Entra ID P1). It does not report lockouts as such." }
+    notCovered: "No tool reads on-premises Active Directory lockout events (4740) or finds the lockout source."
+    reviewed: false
+
+  - id: no-internet
+    title: No internet / cannot reach a site
+    keywords: [no internet, offline, cannot connect, network down, wifi, ethernet, website]
+    summary: Find the first failing layer before changing anything.
+    steps:
+      - { tool: B2, why: "Names the first failing layer: adapter, address, gateway, DNS, internet or web." }
+      - { tool: A3, why: "If on Wi-Fi: the network's security and saved networks." }
+      - { tool: D2, why: "Windows only, last resort after basic troubleshooting; needs a restart." }
+    reviewed: false
+
+  - id: low-disk-space
+    title: Low disk space
+    keywords: [disk full, low disk, storage, space, c drive full]
+    summary: Measure first; every cleanup step is done by hand.
+    steps:
+      - { tool: B5, why: "Free space per volume, largest folders, reclaimable space (measured, never deleted), disk health." }
+      - { tool: D1, why: "If B5 shows a large Windows Update cache." }
+    reviewed: false
+
+  - id: crashes-restarts
+    title: Crashes or unexpected restarts
+    keywords: [crash, blue screen, bsod, restart, reboot, shutdown, freeze, app crash]
+    summary: Read the recent errors, then the overall health.
+    steps:
+      - { tool: B3, why: "Crashes, unexpected shutdowns, disk errors, service failures and app crashes." }
+      - { tool: B1, why: "Uptime, pending restart, memory and free space." }
+      - { tool: B5, why: "Disk health and SMART status." }
+    reviewed: false
+
+  - id: outlook-broken
+    title: Outlook will not open or sync
+    keywords: [outlook, profile, password prompt, not syncing, hangs]
+    summary: Check the mailbox, then give Outlook a fresh profile (the old one is kept).
+    steps:
+      - { tool: C1, why: "Rules out a full mailbox or a mailbox-side problem first." }
+      - { tool: D3, why: "Backs up the profile settings and creates a new empty default profile. Changes something." }
+    reviewed: false
+
+  - id: suspected-compromise
+    title: Suspected account compromise (BEC)
+    keywords: [phishing, compromised, hacked, bec, payment change, inbox rule, forwarding, odd emails]
+    summary: Gather evidence first; the remediation steps are done by hand afterwards.
+    steps:
+      - { tool: C5, why: "Sign-ins, risk, inbox rules, forwarding, MFA methods, app consents, sent-mail spikes, audit log; ends with What to do now." }
+      - { tool: C1, why: "The mailbox's forwarding, hiding rules and delegates in detail." }
+      - { tool: C4, why: "Afterwards: the tenant-wide settings that allowed it (MFA, legacy auth, external forwarding)." }
+    reviewed: false
+
+  - id: someone-on-my-computer
+    title: '"Someone was on my computer" (scam call)'
+    keywords: [scam, remote access, teamviewer, anydesk, tech support scam, tampered]
+    summary: Look for what was left behind and which remote tools are installed.
+    steps:
+      - { tool: C3, why: "Startup items, programs and connections from unusual folders." }
+      - { tool: A8, why: "Remote-access and file-sharing tools flagged, accounts and last sign-in." }
+      - { tool: A1, why: "Whether protections were turned off." }
+      - { tool: A5, why: "Unwanted browser extensions and policies." }
+    reviewed: false
+
+  - id: printing
+    title: Printing problems
+    keywords: [printer, printing, print queue, spooler, cups, offline printer]
+    summary: Restart the print service safely.
+    steps:
+      - { tool: B4, why: "Restarts the print spooler (Windows) or CUPS (macOS/Linux). Changes something: -WhatIf first." }
+      - { tool: B3, why: "If it fails again: service failures in the logs." }
+    reviewed: false
+
+  - id: backups
+    title: Is this computer backed up?
+    keywords: [backup, time machine, file history, onedrive, ransomware, restore]
+    summary: One read of the last backup and what made it.
+    steps:
+      - { tool: E3, why: "When the computer was last backed up and by what (File History, Windows Server Backup, OneDrive folders, Time Machine, Deja Dup, Timeshift, known products)." }
+    reviewed: false
+
+  - id: home-network-audit
+    title: Home network security audit
+    keywords: [home audit, household, network audit, router, iot, client audit]
+    summary: The bundle runs every audit script; A9 turns the results into the client report.
+    steps:
+      - { tool: Bundle, why: "Runs A1-A8 on this computer into one results folder (-Passive sends nothing on the network)." }
+      - { tool: A9, why: "One HTML report from every computer's results, with the other-devices checklist." }
+    reviewed: false

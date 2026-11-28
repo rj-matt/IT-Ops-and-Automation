@@ -13,7 +13,8 @@
                            file; .sh entries executable; the .sha256 file matches the zip; a second
                            build of the same version is refused without -Force.
       From a copy (no git) the file list comes from the file system; stray result files and
-                           logs are still left out.
+                           logs are still left out, and so are scripts planted under portal/
+                           (the web portal, including its node_modules).
       Hand-edited helper   an embedded helper copy changed in the copy: the build is refused and no
                            zip is written.
 
@@ -24,7 +25,7 @@
     Risk Level    : Safe -- writes and removes files in a temporary folder only; no network
     Prerequisites : PowerShell 7
     Exit code     : 0 all passed, 1 any failure
-    Version       : 1.0.0
+    Version       : 1.1.0
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
 [CmdletBinding()]
@@ -97,11 +98,11 @@ try {
             'endpoint-systems/utilities/MSPToolkit.Common.psm1') {
             Assert-True ('zip: contains {0}' -f $must) ($rel -contains $must)
         }
-        $forbidden = @($rel | Where-Object { $_ -match '^(_archive|tests|docs|\.github|tools|\.playbooks)/' -or ($_ -like '*.md' -and $_ -ne 'README.md') -or $_ -match '\.(json|csv|log|gitkeep)$' -or $_ -match '(^|/)\.git' })
-        Assert-True 'zip: nothing from _archive, tests, docs, .github, tools, .playbooks; no Markdown but README, no results or logs' ($forbidden.Count -eq 0) ($forbidden -join ', ')
+        $forbidden = @($rel | Where-Object { $_ -match '^(_archive|tests|docs|\.github|tools|\.playbooks|portal)/' -or ($_ -like '*.md' -and $_ -ne 'README.md') -or $_ -match '\.(json|csv|log|gitkeep)$' -or $_ -match '(^|/)\.git' })
+        Assert-True 'zip: nothing from _archive, tests, docs, .github, tools, .playbooks, portal; no Markdown but README, no results or logs' ($forbidden.Count -eq 0) ($forbidden -join ', ')
         $other = @($rel | Where-Object { $_ -notmatch '\.(ps1|psm1|sh)$' -and $_ -notin @('README.md', 'START-HERE.txt', 'SHA256SUMS', 'endpoint-systems/audit/software-inventory/approved-remote-tools.txt', 'endpoint-systems/audit/software-inventory/software-watchlist.txt') })
         Assert-True 'zip: only scripts, the two data files, README, START-HERE.txt and SHA256SUMS' ($other.Count -eq 0) ($other -join ', ')
-        $repoScripts = @(& git -C $repo ls-files '*.ps1' '*.psm1' '*.sh' | Where-Object { $_ -notmatch '^(_archive|tests|docs|\.github|tools|\.playbooks)/' })
+        $repoScripts = @(& git -C $repo ls-files '*.ps1' '*.psm1' '*.sh' | Where-Object { $_ -notmatch '^(_archive|tests|docs|\.github|tools|\.playbooks|portal)/' })
         Assert-True 'zip: every tracked script outside the excluded folders' (@($repoScripts | Where-Object { $rel -notcontains $_ }).Count -eq 0) ((@($repoScripts | Where-Object { $rel -notcontains $_ })) -join ', ')
 
         $sumText = [System.Text.Encoding]::UTF8.GetString($z.Files[$prefix + 'SHA256SUMS'])
@@ -134,8 +135,14 @@ try {
     # --- From a copy without git, with stray results -------------------------------------------
     $copy = Join-Path $work 'copy'
     $null = New-Item -ItemType Directory -Path $copy -Force
-    foreach ($item in Get-ChildItem -LiteralPath $repo -Force | Where-Object { $_.Name -notin @('.git', '_archive', 'dist') }) {
+    foreach ($item in Get-ChildItem -LiteralPath $repo -Force | Where-Object { $_.Name -notin @('.git', '_archive', 'dist', 'portal') }) {
         Copy-Item -LiteralPath $item.FullName -Destination $copy -Recurse -Force
+    }
+    # A web portal folder with scripts of its own (and a dependency folder) must stay out of the package.
+    foreach ($planted in 'portal/scripts/planted.ps1', 'portal/node_modules/pkg/install.sh') {
+        $p = Join-Path $copy $planted
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $p) -Force
+        [System.IO.File]::WriteAllText($p, '# planted')
     }
     $results = Join-Path $copy 'endpoint-systems/audit'
     [System.IO.File]::WriteAllText((Join-Path $results 'Get-LocalAdminReport_HOST_20260101-000000.json'), '{}')
@@ -148,6 +155,7 @@ try {
     if (Test-Path -LiteralPath $zip2) {
         $n2 = @((Get-ZipContent $zip2).Files.Keys)
         Assert-True 'copy: stray result and log left out' (@($n2 | Where-Object { $_ -match '\.(json|log)$' }).Count -eq 0)
+        Assert-True 'copy: no portal files' (@($n2 | Where-Object { $_ -match '^MSP-Toolkit-1\.0\.0/portal/' }).Count -eq 0) ($n2 -join ', ')
         Assert-True 'copy: no tests or docs' (@($n2 | Where-Object { $_ -match '^MSP-Toolkit-1\.0\.0/(tests|docs|tools|\.github)/' -or ($_ -like '*.md' -and $_ -notlike '*/README.md') }).Count -eq 0)
     }
 

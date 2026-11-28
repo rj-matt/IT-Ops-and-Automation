@@ -56,7 +56,7 @@
          this computer (ping sweep, reverse DNS of neighbors, LAN port scan, router/SSDP checks,
          online update searches, connectivity probes) are listed as NOT RUN unless
          -AllowActiveNetwork is given.
-    _archive/ is never scanned.
+    _archive/ and portal/ (the web portal, with its own tests) are never scanned.
 
     In GitHub Actions (GITHUB_ACTIONS=true) -AllowActiveNetwork is refused: CI is passive only.
 
@@ -95,7 +95,7 @@
                     macOS/Linux: PowerShell 7 and bash
                     All: PSScriptAnalyzer (module path or %LOCALAPPDATA%\PSModules), ShellCheck
     Exit code     : 0 when every step that ran passed, 1 otherwise
-    Version       : 2.12.0
+    Version       : 2.13.0
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Add-Result (Step, Result, Detail) is called ~50 times; positional calls keep each step on one readable line.')]
 [CmdletBinding()]
@@ -149,7 +149,8 @@ function Get-RepoFile {
         if (Test-Path -LiteralPath $b -PathType Leaf) { Get-Item -LiteralPath $b }
         elseif (Test-Path -LiteralPath $b) { Get-ChildItem -LiteralPath $b -Recurse -File }
     }
-    return @($files | Where-Object { $Extension -contains $_.Extension -and $_.FullName -notmatch '[\\/](_archive|\.git)[\\/]' } | Sort-Object FullName -Unique)
+    # portal/ is the Automation Hub web portal (TypeScript, its own tests and node_modules): not a toolkit script folder.
+    return @($files | Where-Object { $Extension -contains $_.Extension -and $_.FullName -notmatch '[\\/](_archive|\.git)[\\/]' -and (Get-Relative $_.FullName) -notmatch '^portal/' } | Sort-Object FullName -Unique)
 }
 
 function Get-Relative { param([string]$Full) return ($Full.Substring($root.Length + 1) -replace '\\', '/') }

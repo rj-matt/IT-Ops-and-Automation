@@ -1,0 +1,612 @@
+// Builds public/catalog.json for the Automation Hub from:
+//   portal/catalog/.generated/raw-catalog.json  (tools/Export-PortalCatalog.ps1: script metadata)
+//   README.md                                   (Script Catalog table, runbook sections)
+//   docs/toolkit-review/final-summary.md        (validation status, hand tests)
+//   git history                                 (last change per script, recent changes, tags)
+//   portal/catalog/supplement.yml               (display names, symptoms, traffic, limits)
+// and copies every active script (byte for byte) and the data files it reads into public/files/.
+//
+// Runs no toolkit script. Errors (exit 1) stop the build; warnings are printed and shipped in the
+// catalog's health list. Usage: npm run catalog (extract + build) or npm run catalog:build.
+
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+import type {
+  Catalog, CatalogWarning, CommitInfo, Elevation, Platform, ReleaseInfo, RiskLevel, Runbook,
+  ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel,
+} from '../src/types/catalog';
+import { normalizeName } from '../src/lib/names';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const portalDir = resolve(here, '..');
+const repoRoot = resolve(portalDir, '..');
+const rawPath = join(portalDir, 'catalog/.generated/raw-catalog.json');
+const outDir = join(portalDir, 'public');
+const filesDir = join(outDir, 'files');
+
+const REPO = { owner: 'rj-matt', name: 'IT-Ops-and-Automation' };
+const REPO_URL = `https://github.com/${REPO.owner}/${REPO.name}`;
+
+const warnings: CatalogWarning[] = [];
+const errors: string[] = [];
+const warn = (file: string, message: string) => warnings.push({ file, message });
+
+// ---------------------------------------------------------------------------------------------
+// Inputs
+
+interface RawParam extends Omit<ScriptParameter, 'sendsTraffic' | 'builderRestricted'> { splitsCommas?: boolean }
+interface RawScript {
+  path: string; language: 'powershell' | 'bash'; checkId: string; scriptName: string; title?: string;
+  riskFromCode?: string; versionFromCode?: string; synopsis?: string; description?: string;
+  notes: Record<string, string>; examples: string[]; usage?: string | null; parameters: RawParam[];
+  parameterSets: string[]; defaultParameterSet?: string | null; supportsShouldProcess: boolean;
+  requiresVersion?: string | null; lineCount: number; generatedRegion?: { startLine: number; endLine: number } | null;
+}
+interface RawCatalog { commit: string | null; scripts: RawScript[]; warnings: CatalogWarning[] }
+
+interface Supplement {
+  displayNames: Record<string, string>;
+  quickAccess: string[];
+  domains?: Record<string, string>;
+  networkTraffic: Record<string, { option: string | null; sends: string }[]>;
+  constraints: { tool: string; kind: ToolConstraint['kind']; params: string[]; text: string; source: string }[];
+  builder: { tool: string; param: string; contexts: string[]; restriction: string; reason: string }[];
+  symptoms: Symptom[];
+}
+
+function readText(rel: string): string {
+  return readFileSync(join(repoRoot, rel), 'utf8');
+}
+
+function git(args: string[]): string {
+  try {
+    return execFileSync('git', ['-C', repoRoot, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return '';
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Markdown helpers
+
+function tableRows(markdown: string, headerStartsWith: string): string[][] {
+  const lines = markdown.split(/\r?\n/);
+  const start = lines.findIndex((l) => l.startsWith(headerStartsWith));
+  if (start < 0) return [];
+  const rows: string[][] = [];
+  for (let i = start + 2; i < lines.length && lines[i].startsWith('|'); i++) {
+    rows.push(splitRow(lines[i]));
+  }
+  return rows;
+}
+
+function splitRow(line: string): string[] {
+  // split on | that is not inside backticks
+  const cells: string[] = [];
+  let cur = '';
+  let tick = false;
+  for (const ch of line.trim().replace(/^\|/, '').replace(/\|$/, '')) {
+    if (ch === '`') tick = !tick;
+    if (ch === '|' && !tick) { cells.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+/** The text of a "## Heading" section up to the next heading of the same or higher level. */
+function section(markdown: string, heading: string): string | null {
+  const lines = markdown.split(/\r?\n/);
+  const level = heading.match(/^#+/)?.[0].length ?? 2;
+  const start = lines.findIndex((l) => l.trim() === heading);
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^(#+)\s/);
+    if (m && m[1].length <= level) { end = i; break; }
+  }
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+
+const plain = (s: string) => s.replace(/\*\*/g, '').replace(/`/g, '').trim();
+
+// ---------------------------------------------------------------------------------------------
+// Folder taxonomy
+
+const DOMAINS: Record<string, string> = {
+  'endpoint-systems': 'Endpoint Systems',
+  'core-infrastructure': 'Core Infrastructure',
+  'cloud-services': 'Cloud Services',
+  'security-operations': 'Security Operations',
+};
+const FUNCTIONS: Record<string, string> = {
+  diagnostics: 'Diagnostics', audit: 'Audit', remediation: 'Remediation', hardening: 'Hardening', response: 'Response',
+};
+const CATEGORY_LABELS: Record<string, string> = {
+  m365: 'Microsoft 365', 'backups-dr': 'Backups & DR', networking: 'Networking', servers: 'Servers',
+  'system-info': 'System info', 'event-logs': 'Event logs', storage: 'Storage', performance: 'Performance',
+  'endpoint-posture': 'Endpoint posture', 'software-inventory': 'Software inventory', 'local-admins': 'Local admins',
+  'restart-services': 'Services', 'clear-caches': 'Caches', 'network-resets': 'Network', 'server-hardening': 'Server hardening',
+};
+const label = (s: string) => CATEGORY_LABELS[s] ?? s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+function taxonomy(path: string) {
+  const parts = path.split('/').slice(0, -1);
+  const domain = parts[0];
+  const fn = parts.find((p) => p in FUNCTIONS) ?? 'other';
+  const rest = parts.slice(1).filter((p) => p !== fn && !['safe', 'elevated', 'windows', 'linux'].includes(p));
+  const tier = parts.includes('safe') ? 'safe' : parts.includes('elevated') ? 'elevated' : undefined;
+  return { domain, fn, category: rest[0], tier };
+}
+
+// ---------------------------------------------------------------------------------------------
+// README catalog
+
+interface ReadmeRow { id: string; cells: Record<string, string> }
+function readmeCatalog(readme: string): Map<string, ReadmeRow> {
+  const header = '| ID | Windows | macOS | Linux | Folder | Purpose | Risk | Privileges | Dependencies |';
+  const cols = splitRow(header);
+  const map = new Map<string, ReadmeRow>();
+  for (const r of tableRows(readme, header)) {
+    const id = plain(r[0]);
+    if (!id || id === '-') continue;
+    const cells: Record<string, string> = {};
+    cols.forEach((c, i) => (cells[c] = r[i] ?? ''));
+    map.set(id, { id, cells });
+  }
+  if (map.size === 0) errors.push('README.md: the Script Catalog table was not found (header changed?)');
+  return map;
+}
+
+/** Which platforms each file of an ID runs on, from the README's Windows/macOS/Linux cells. */
+function platformsFromReadme(row: ReadmeRow | undefined, files: string[]): Map<string, Platform[]> {
+  const out = new Map<string, Platform[]>();
+  if (!row) return out;
+  const fileIn = (cell: string) => {
+    const names = [...cell.matchAll(/`([^`]+\.(?:ps1|sh))`/g)].map((m) => m[1]);
+    return names;
+  };
+  const resolved: Partial<Record<Platform, string[]>> = {};
+  for (const p of ['Windows', 'macOS', 'Linux'] as Platform[]) {
+    const cell = row.cells[p] ?? '';
+    if (!cell.trim()) continue;
+    if (/^same\s*`?\.ps1/i.test(cell)) resolved[p] = files.filter((f) => f.endsWith('.ps1'));
+    else if (/^same$/i.test(cell.trim())) resolved[p] = resolved.macOS ?? resolved.Windows ?? [];
+    else resolved[p] = fileIn(cell);
+  }
+  for (const [p, names] of Object.entries(resolved) as [Platform, string[]][]) {
+    for (const n of names) {
+      const f = files.find((x) => x.endsWith('/' + n) || x === n);
+      if (!f) { warn('README.md', `${row.id}: ${p} cell names ${n}, which is not an active script`); continue; }
+      out.set(f, [...(out.get(f) ?? []), p]);
+    }
+  }
+  return out;
+}
+
+function inferPlatforms(path: string): Platform[] {
+  if (path.endsWith('.ps1')) return ['Windows'];
+  if (path.endsWith('-macos.sh')) return ['macOS'];
+  if (path.endsWith('-linux.sh')) return ['Linux'];
+  return ['macOS', 'Linux'];
+}
+
+function elevationFrom(priv: string | undefined): Elevation {
+  if (!priv) return 'unknown';
+  const t = plain(priv);
+  if (/^admin/i.test(t)) return 'required';
+  if (/^(Global Reader|Exchange:)/i.test(t)) return 'cloud-role';
+  if (/^The affected user/i.test(t)) return 'user';
+  if (/^None/i.test(t)) return /(adds|recommended|for other users|sees|measures|shows|;)/i.test(t) ? 'recommended' : 'none';
+  if (/^Safe/i.test(t)) return 'none';
+  return 'unknown';
+}
+
+// ---------------------------------------------------------------------------------------------
+// final-summary.md validation table
+
+function levelOf(text: string): ValidationLevel {
+  const t = plain(text).toLowerCase();
+  if (t === '-' || t === '') return 'none';
+  if (t.startsWith('run')) return 'run';
+  if (t.startsWith('ci only')) return 'ci';
+  if (t.startsWith('mocked')) return 'mocked';
+  if (t.startsWith('stubbed')) return 'stubbed';
+  if (t.startsWith('not run')) return 'not-run';
+  return 'not-run';
+}
+
+function validationTable(summary: string) {
+  const header = '| ID | Script(s) | Windows | Tested | macOS | Tested | Linux | Tested |';
+  const rows = tableRows(summary, header);
+  if (rows.length === 0) errors.push('final-summary.md: the "Status by script and platform" table was not found');
+  const map = new Map<string, Partial<Record<Platform, ValidationCell>>>();
+  for (const r of rows) {
+    const id = plain(r[0]);
+    const cell = (i: number): ValidationCell => ({ level: levelOf(r[i] ?? ''), text: plain(r[i] ?? ''), tested: plain(r[i + 1] ?? '') });
+    map.set(id, { Windows: cell(2), macOS: cell(4), Linux: cell(6) });
+  }
+  const updated = summary.match(/^Updated (\d{4}-\d{2}-\d{2})/m)?.[1];
+  const handTests = [...summary.matchAll(/^### (\d+\. .+)$/gm)].map((m) => ({
+    title: m[1],
+    anchor: m[1].toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().replace(/\s+/g, '-'),
+  }));
+  return { map, updated, handTests };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Files, tests, data files
+
+function sha256(buf: Buffer) {
+  return createHash('sha256').update(buf).digest('hex');
+}
+
+function copyIntoSite(rel: string): { sha256: string; bytes: number; downloadPath: string } {
+  const top = rel.split('/')[0];
+  if (['_archive', 'tests', 'docs', '.github', 'tools', 'portal'].includes(top)) {
+    errors.push(`refusing to publish ${rel}: ${top}/ is never published`);
+  }
+  const src = join(repoRoot, rel);
+  const dst = join(filesDir, rel);
+  mkdirSync(dirname(dst), { recursive: true });
+  copyFileSync(src, dst);
+  const a = readFileSync(src);
+  const b = readFileSync(dst);
+  const h = sha256(a);
+  if (sha256(b) !== h) errors.push(`copy of ${rel} differs from its source`);
+  return { sha256: h, bytes: a.length, downloadPath: posix.join('files', rel) };
+}
+
+function listFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d)) {
+      const p = join(d, e);
+      if (statSync(p).isDirectory()) walk(p);
+      else out.push(relative(repoRoot, p).split('\\').join('/'));
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+function outputTables(outputHelp: string | undefined): string[] {
+  if (!outputHelp) return [];
+  const m = outputHelp.match(/with (?:an? )?((?:[A-Z][A-Za-z0-9]+)(?:(?:, | and |,? and )[A-Z][A-Za-z0-9]+)*) tables?\b/);
+  if (!m) return [];
+  return m[1].split(/, | and |,? and /).map((s) => s.trim()).filter(Boolean);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Build
+
+function main() {
+  if (!existsSync(rawPath)) {
+    console.error(`Missing ${relative(portalDir, rawPath)}. Run "npm run catalog:extract" first (needs PowerShell 7).`);
+    process.exit(1);
+  }
+  const raw: RawCatalog = JSON.parse(readFileSync(rawPath, 'utf8'));
+  warnings.push(...raw.warnings);
+
+  const readme = readText('README.md');
+  const summary = readText('docs/toolkit-review/final-summary.md');
+  const supplement = parseYaml(readFileSync(join(portalDir, 'catalog/supplement.yml'), 'utf8')) as Supplement;
+
+  const catalogRows = readmeCatalog(readme);
+  const validation = validationTable(summary);
+
+  const tracked = new Set(git(['ls-files']).split('\n').filter(Boolean));
+  const testFiles = [...tracked].filter((f) => f.startsWith('tests/'));
+  const testText = new Map(testFiles.map((f) => [f, readText(f)]));
+
+  rmSync(filesDir, { recursive: true, force: true });
+  mkdirSync(filesDir, { recursive: true });
+
+  // group scripts by catalog ID
+  const byId = new Map<string, RawScript[]>();
+  for (const s of raw.scripts) byId.set(s.checkId, [...(byId.get(s.checkId) ?? []), s]);
+
+  const allIds = new Set(byId.keys());
+  const checkRef = (id: string, where: string) => {
+    if (!allIds.has(id)) errors.push(`supplement.yml ${where}: unknown tool ID "${id}"`);
+  };
+  supplement.quickAccess.forEach((id) => checkRef(id, 'quickAccess'));
+  Object.keys(supplement.displayNames).forEach((id) => checkRef(id, 'displayNames'));
+  Object.keys(supplement.networkTraffic).forEach((id) => checkRef(id, 'networkTraffic'));
+  supplement.constraints.forEach((c) => checkRef(c.tool, 'constraints'));
+  supplement.builder.forEach((b) => checkRef(b.tool, 'builder'));
+  supplement.symptoms.forEach((s) => s.steps.forEach((st) => checkRef(st.tool, `symptoms.${s.id}`)));
+
+  const dataFileCandidates = [...tracked].filter((f) => f.endsWith('.txt') && !f.startsWith('_archive/') && !f.startsWith('tests/'));
+
+  const tools: Tool[] = [];
+  for (const [id, scripts] of [...byId.entries()].sort()) {
+    const row = catalogRows.get(id);
+    if (!row) warn('README.md', `${id} has no row in the Script Catalog table (privileges and dependencies not documented)`);
+    const files = scripts.map((s) => s.path);
+    const fromReadme = platformsFromReadme(row, files);
+
+    const variants: ScriptVariant[] = scripts.map((s) => {
+      let platforms = fromReadme.get(s.path);
+      if (!platforms || platforms.length === 0) {
+        platforms = inferPlatforms(s.path);
+        if (row) warn(s.path, 'platforms not in the README catalog row; inferred from the file name');
+      }
+      const shells: Partial<Record<Platform, string>> = {};
+      for (const p of platforms) {
+        if (s.language === 'bash') shells[p] = 'bash 3.2+';
+        else if (p === 'Windows') shells[p] = s.requiresVersion?.startsWith('7') ? 'PowerShell 7' : 'Windows PowerShell 5.1 or PowerShell 7';
+        else shells[p] = 'PowerShell 7 (pwsh)';
+      }
+      const text = readText(s.path);
+      const dataFiles = dataFileCandidates.filter((f) => text.includes(posix.basename(f)));
+      const fileName = posix.basename(s.path);
+      const tests = testFiles.filter((t) => testText.get(t)!.includes(fileName));
+      const last = git(['log', '-1', '--format=%cI%x09%s', '--', s.path]).trim().split('\t');
+      const copied = copyIntoSite(s.path);
+      dataFiles.forEach((f) => copyIntoSite(f));
+      const version = (s.notes['Version'] ?? '').split(/\s/)[0] || s.versionFromCode || undefined;
+      const risk = ((s.notes['Risk Level'] ?? '').split(/\s/)[0] || s.riskFromCode) as RiskLevel | undefined;
+      const outputHelp = s.parameters.find((p) => p.name === 'OutputPath' || p.name === 'output')?.help ?? undefined;
+
+      const params: ScriptParameter[] = s.parameters.map((p) => {
+        const { splitsCommas, ...rest } = p;
+        const out: ScriptParameter = { ...rest, excludes: [...p.excludes], requires: [...(p.requires ?? [])] };
+        if (s.language === 'powershell' && p.kind === 'array' && !splitsCommas) {
+          out.builderRestricted = 'single-value: this script does not split a comma-separated list, and powershell.exe -File passes a list as one string.';
+        }
+        const r = supplement.builder.find((b) => b.tool === id && normalizeName(b.param) === normalizeName(p.name));
+        if (r) out.builderRestricted = `${r.restriction}: ${r.reason}`;
+        const t = (supplement.networkTraffic[id] ?? []).find((n) => n.option && normalizeName(n.option) === normalizeName(p.name));
+        if (t) out.sendsTraffic = t.sends;
+        return out;
+      });
+      // make exclusions symmetric
+      for (const p of params) {
+        for (const ex of p.excludes) {
+          const other = params.find((q) => normalizeName(q.name) === normalizeName(ex));
+          if (!other) { warn(s.path, `${p.flag} says it cannot be combined with "${ex}", which is not a parameter`); continue; }
+          if (!other.excludes.some((e) => normalizeName(e) === normalizeName(p.name))) other.excludes.push(p.name);
+        }
+      }
+
+      return {
+        path: s.path,
+        fileName,
+        language: s.language,
+        platforms,
+        shells,
+        scriptName: s.scriptName,
+        version,
+        riskLevel: risk,
+        synopsis: s.synopsis ?? undefined,
+        description: s.description ?? undefined,
+        notes: s.notes,
+        examples: s.examples ?? [],
+        usage: s.usage,
+        parameters: params,
+        parameterSets: s.parameterSets ?? [],
+        defaultParameterSet: s.defaultParameterSet,
+        supportsWhatIf: s.supportsShouldProcess,
+        supportsRmm: params.some((p) => ['rmm'].includes(normalizeName(p.name))),
+        supportsForce: params.some((p) => normalizeName(p.name) === 'force'),
+        requiresVersion: s.requiresVersion,
+        lineCount: s.lineCount,
+        generatedRegion: s.generatedRegion,
+        ...copied,
+        lastModified: last[0] || undefined,
+        lastCommit: last[1] || undefined,
+        dataFiles,
+        tests,
+        outputTables: outputTables(outputHelp),
+      };
+    });
+
+    // platform order Windows, macOS, Linux
+    const order: Platform[] = ['Windows', 'macOS', 'Linux'];
+    variants.sort((a, b) => order.indexOf(a.platforms[0]) - order.indexOf(b.platforms[0]));
+    const seen = new Map<Platform, string>();
+    for (const v of variants) {
+      for (const p of v.platforms) {
+        if (seen.has(p)) errors.push(`${id}: two scripts for ${p} (${seen.get(p)} and ${v.path})`);
+        seen.set(p, v.path);
+      }
+    }
+
+    const primary = variants[0];
+    const tax = taxonomy(primary.path);
+    for (const v of variants.slice(1)) {
+      const t = taxonomy(v.path);
+      if (t.domain !== tax.domain) warn(v.path, `${id}: variants are in different domains (${tax.domain}, ${t.domain})`);
+    }
+    if (!(tax.domain in DOMAINS)) warn(primary.path, `unknown domain folder "${tax.domain}"`);
+    const risks = new Set(variants.map((v) => v.riskLevel).filter(Boolean));
+    if (risks.size > 1) warn(primary.path, `${id}: variants have different risk levels (${[...risks].join(', ')})`);
+
+    const notes = primary.notes;
+    const val = validation.map.get(id);
+    if (!val) warn('docs/toolkit-review/final-summary.md', `${id} is not in the "Status by script and platform" table`);
+    const platforms = order.filter((p) => variants.some((v) => v.platforms.includes(p)));
+    const validationFor: Partial<Record<Platform, ValidationCell>> = {};
+    for (const p of platforms) if (val?.[p]) validationFor[p] = val[p];
+
+    const constraints: ToolConstraint[] = supplement.constraints
+      .filter((c) => c.tool === id)
+      .map(({ kind, params, text, source }) => ({ kind, params, text, source }));
+
+    const riskLevel = primary.riskLevel;
+    const missing: string[] = [];
+    if (!notes['Purpose']) missing.push('purpose');
+    if (!notes['Use Case']) missing.push('use cases');
+    if (!notes['Scope']) missing.push('scope');
+    if (!notes['Limitations']) missing.push('limitations');
+    if (!row?.cells['Privileges']) missing.push('privileges');
+    if (!row?.cells['Dependencies']) missing.push('dependencies');
+    if (!val) missing.push('validation status');
+    if (!supplement.displayNames[id]) warn('portal/catalog/supplement.yml', `${id} has no displayName; the script name is used`);
+
+    const tags = new Set<string>([
+      tax.fn, tax.category ?? '', ...platforms.map((p) => p.toLowerCase()), ...variants.map((v) => v.language),
+      riskLevel ?? '', variants.some((v) => v.supportsRmm) ? 'rmm' : '', variants.some((v) => v.supportsWhatIf) ? 'whatif' : '',
+      (supplement.networkTraffic[id] ?? []).length ? 'network' : '',
+    ].filter(Boolean));
+
+    const lastModified = variants.map((v) => v.lastModified).filter(Boolean).sort().pop();
+
+    tools.push({
+      id,
+      displayName: supplement.displayNames[id] ?? primary.scriptName,
+      title: scripts[0].title,
+      purpose: notes['Purpose']?.replace(/^"|"$/g, ''),
+      useCase: notes['Use Case'],
+      scope: notes['Scope'],
+      domain: tax.domain,
+      domainLabel: DOMAINS[tax.domain] ?? tax.domain,
+      function: tax.fn,
+      functionLabel: FUNCTIONS[tax.fn] ?? tax.fn,
+      category: tax.category ? label(tax.category) : undefined,
+      riskLevel,
+      riskText: notes['Risk Level'],
+      changesSystem: !!riskLevel && riskLevel !== 'Read-Only',
+      platforms,
+      languages: [...new Set(variants.map((v) => v.language))],
+      variants,
+      privileges: row ? plain(row.cells['Privileges']) : undefined,
+      elevation: elevationFrom(row?.cells['Privileges']),
+      dependencies: row ? (plain(row.cells['Dependencies']) === '-' ? 'None beyond the operating system' : plain(row.cells['Dependencies'])) : undefined,
+      limitations: notes['Limitations'],
+      validation: validationFor,
+      validationDate: validation.updated,
+      networkTraffic: supplement.networkTraffic[id] ?? [],
+      constraints,
+      tags: [...tags],
+      lastModified,
+      missing,
+    });
+  }
+
+  // runbooks from the README (existing procedures only, verbatim)
+  const idsIn = (md: string) => {
+    const found = new Set<string>();
+    for (const t of tools) {
+      if (new RegExp(`\\b${t.id}\\b`).test(md)) found.add(t.id);
+      for (const v of t.variants) if (md.includes(v.fileName)) found.add(t.id);
+    }
+    return [...found].sort();
+  };
+  const runbookDefs: { id: string; heading: string; title: string }[] = [
+    { id: 'home-network-audit', heading: '## Home Network Audit Runbook', title: 'Home network audit' },
+    { id: 'reading-output', heading: '## How to Read the Output', title: 'How to read the output' },
+    { id: 'rmm', heading: '## Running from an RMM', title: 'Running from an RMM' },
+  ];
+  const runbooks: Runbook[] = [];
+  for (const r of runbookDefs) {
+    const md = section(readme, r.heading);
+    if (!md) { warn('README.md', `runbook section "${r.heading}" not found`); continue; }
+    runbooks.push({ id: r.id, title: r.title, markdown: md, source: `README.md, ${r.heading.replace(/^#+\s*/, '')}`, tools: idsIn(md) });
+  }
+
+  // recent changes (subject + date only: no author names or emails)
+  const pathToId = new Map<string, string>();
+  tools.forEach((t) => t.variants.forEach((v) => pathToId.set(v.path, t.id)));
+  const log = git(['log', '-n', '40', '--format=@@%H%x09%cI%x09%s', '--name-only']);
+  const recentChanges: CommitInfo[] = [];
+  for (const block of log.split('@@').filter(Boolean)) {
+    const [head, ...names] = block.trim().split('\n');
+    const [hash, date, subject] = head.split('\t');
+    const ids = [...new Set(names.map((n) => pathToId.get(n.trim())).filter((x): x is string => !!x))];
+    recentChanges.push({ hash, date, subject, tools: ids });
+  }
+  if (recentChanges.length === 0) warn('', 'git history not available: recent changes and last-modified dates are empty');
+
+  // tags (and GitHub Releases when the deploy workflow passes them in)
+  const releases: ReleaseInfo[] = [];
+  const ghReleasesPath = process.env.AH_RELEASES_JSON;
+  let ghReleases: { tag_name: string; html_url: string; published_at: string; body?: string; assets?: { name: string; browser_download_url: string; size: number }[] }[] = [];
+  if (ghReleasesPath && existsSync(ghReleasesPath)) {
+    try { ghReleases = JSON.parse(readFileSync(ghReleasesPath, 'utf8')); } catch { warn('', 'AH_RELEASES_JSON could not be read'); }
+  }
+  for (const line of git(['for-each-ref', 'refs/tags', '--sort=-creatordate', '--format=%(refname:short)%09%(creatordate:iso-strict)%09%(*objectname)%(objectname)']).split('\n').filter(Boolean)) {
+    const [tag, date, obj] = line.split('\t');
+    const gh = ghReleases.find((r) => r.tag_name === tag);
+    releases.push({
+      tag, date, commit: obj.slice(0, 40), isGitHubRelease: !!gh,
+      url: gh ? gh.html_url : `${REPO_URL}/tree/${tag}`,
+      notes: gh?.body,
+      assets: (gh?.assets ?? []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+    });
+  }
+  const releaseSection = readme.match(/### Release package\n([\s\S]*?)(?=\n### )/)?.[1]?.trim() ?? '';
+
+  // domains
+  const domains = Object.entries(DOMAINS)
+    .map(([dId, l]) => ({ id: dId, label: l, count: tools.filter((t) => t.domain === dId).length, description: supplement.domains?.[dId] }))
+    .filter((d) => d.count > 0);
+  for (const d of domains) if (!d.description) warn('portal/catalog/supplement.yml', `domain ${d.id} has no description`);
+  for (const k of Object.keys(supplement.domains ?? {})) if (!(k in DOMAINS)) errors.push(`supplement.yml domains: unknown domain "${k}"`);
+
+  // symptoms: drop steps that point nowhere (already errors above)
+  const symptoms: Symptom[] = supplement.symptoms.map((s) => ({ ...s, keywords: s.keywords ?? [], reviewed: !!s.reviewed }));
+
+  const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() || 'main';
+  const catalog: Catalog = {
+    schemaVersion: 1,
+    product: 'Automation Hub',
+    repository: { url: REPO_URL, owner: REPO.owner, name: REPO.name, commit: raw.commit, branch },
+    generatedAt: new Date().toISOString(),
+    tools,
+    domains,
+    symptoms,
+    quickAccess: supplement.quickAccess,
+    runbooks,
+    recentChanges,
+    releases,
+    releaseNote: releaseSection,
+    handTests: validation.handTests,
+    validationSource: { file: 'docs/toolkit-review/final-summary.md', updated: validation.updated },
+    warnings,
+  };
+
+  const problems = validateCatalog(catalog);
+  errors.push(...problems);
+
+  for (const w of warnings) console.warn(`warning: ${w.file ? w.file + ': ' : ''}${w.message}`);
+  if (errors.length) {
+    for (const e of errors) console.error(`error: ${e}`);
+    process.exit(1);
+  }
+  writeFileSync(join(outDir, 'catalog.json'), JSON.stringify(catalog));
+  const nFiles = listFiles(filesDir).length;
+  console.log(`catalog.json: ${tools.length} tools, ${tools.reduce((n, t) => n + t.variants.length, 0)} scripts, ${nFiles} files published, ${warnings.length} warnings`);
+}
+
+/** Structural checks; returns error messages. Also used by the tests. */
+export function validateCatalog(c: Catalog): string[] {
+  const out: string[] = [];
+  const ids = new Set<string>();
+  for (const t of c.tools) {
+    if (ids.has(t.id)) out.push(`duplicate tool ID ${t.id}`);
+    ids.add(t.id);
+    if (!t.variants.length) out.push(`${t.id}: no scripts`);
+    if (!t.platforms.length) out.push(`${t.id}: no platforms`);
+    for (const v of t.variants) {
+      if (!/^[0-9a-f]{64}$/.test(v.sha256)) out.push(`${v.path}: no SHA-256`);
+      if (/^(_archive|tests|docs|tools|portal)\//.test(v.path)) out.push(`${v.path}: excluded folder`);
+      const names = new Set<string>();
+      for (const p of v.parameters) {
+        if (names.has(p.name)) out.push(`${v.path}: duplicate parameter ${p.name}`);
+        names.add(p.name);
+        if (p.range && p.range.min > p.range.max) out.push(`${v.path}: ${p.flag} range min > max`);
+      }
+    }
+  }
+  for (const id of c.quickAccess) if (!ids.has(id)) out.push(`quickAccess: unknown ${id}`);
+  for (const s of c.symptoms) for (const st of s.steps) if (!ids.has(st.tool)) out.push(`symptom ${s.id}: unknown ${st.tool}`);
+  return out;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
