@@ -8,6 +8,26 @@ export type Language = 'powershell' | 'bash';
 export type RiskLevel = 'Read-Only' | 'Safe' | 'Elevated' | 'Destructive';
 export type ParamKind = 'switch' | 'bool' | 'int' | 'string' | 'array' | 'path';
 export type ValidationLevel = 'run' | 'ci' | 'mocked' | 'stubbed' | 'not-run' | 'none';
+/** How a recorded run went, separate from how it was run (ValidationLevel). */
+export type ValidationOutcome = 'passed' | 'failed' | 'skipped' | 'untested' | 'simulated' | 'not-applicable';
+
+export type DeliveryMethodId = 'command' | 'paste' | 'raw-paste' | 'download' | 'package' | 'rmm' | 'remote-shell';
+export type DeliveryStatus = 'supported' | 'conditional' | 'pending' | 'unsupported' | 'not-applicable';
+
+export interface DeliveryMethod {
+  id: DeliveryMethodId;
+  status: DeliveryStatus;
+  summary: string;
+  /** why: each reason names its evidence (code fact, README sentence, test) */
+  reasons: string[];
+}
+
+export interface ReleaseMembership {
+  tag: string;
+  /** script version in that release, from the header at the tag */
+  version?: string;
+}
+
 export type Elevation = 'none' | 'recommended' | 'required' | 'cloud-role' | 'user' | 'unknown';
 
 export interface DefaultValue {
@@ -83,10 +103,19 @@ export interface ScriptVariant {
   dataFiles: string[];
   tests: string[];
   outputTables: string[];
+  /** delivery methods per platform this script runs on */
+  delivery: Partial<Record<Platform, DeliveryMethod[]>>;
+  /** per-tool package for each platform (zip under the site), with its SHA-256 */
+  packages: Partial<Record<Platform, { path: string; sha256: string; bytes: number; files: string[] }>>;
+  /** release tags that contain this script (release approval, separate from validation) */
+  releases: ReleaseMembership[];
 }
 
 export interface ValidationCell {
   level: ValidationLevel;
+  outcome: ValidationOutcome;
+  /** the limiting part of the record, e.g. "--what-if and refusal only" */
+  qualifier?: string;
   /** the cell as written in final-summary.md */
   text: string;
   tested?: string;
@@ -117,6 +146,8 @@ export interface Tool {
   validation: Partial<Record<Platform, ValidationCell>>;
   validationDate?: string;
   networkTraffic: { option: string | null; sends: string }[];
+  /** where it is meant to run: on the computer being supported, or the technician's own */
+  runOn: 'endpoint' | 'technician' | 'either';
   constraints: ToolConstraint[];
   tags: string[];
   lastModified?: string;
@@ -187,4 +218,6 @@ export interface Catalog {
   handTests: { title: string; anchor: string }[];
   validationSource: { file: string; updated?: string };
   warnings: CatalogWarning[];
+  /** superseded scripts kept in _archive/ (never published or offered) */
+  archived: { file: string; archived: string; reason: string; replacedBy: string }[];
 }

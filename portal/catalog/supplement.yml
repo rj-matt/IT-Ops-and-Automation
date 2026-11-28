@@ -331,3 +331,48 @@ symptoms:
       - { tool: Bundle, why: "Runs A1-A8 on this computer into one results folder (-Passive sends nothing on the network)." }
       - { tool: A9, why: "One HTML report from every computer's results, with the other-devices checklist." }
     reviewed: false
+
+# Script delivery (see ARCHITECTURE.md, "Delivery"). Most of each tool's delivery status is
+# worked out from the code (RMM switch, data files, modules, prompts). This section holds only
+# what the README documents in prose; every entry quotes the README, and the build fails if the
+# quoted sentence is no longer in README.md, so the two cannot drift apart.
+delivery:
+  technicianComputer:
+    tools: [C1, C2, C4, C5]
+    quote: "Run from the technician's computer"
+  rmm:
+    - tool: D2
+      status: unsupported
+      reason: "Always refuses in RMM mode, even with -Force: the reset cuts off the RMM agent's connection and needs a restart."
+      quote: "D2 (network stack reset) always refuses in RMM mode"
+    - tool: D3
+      status: unsupported
+      reason: "Refuses under SYSTEM even with -Force: it needs the signed-in user's own Outlook profile. Run it as the logged-on user."
+      quote: "D3 always refuses under SYSTEM"
+    - tool: A7
+      status: conditional
+      reason: "Runs only with -ActiveNetwork / --active-network (it sends traffic to the router); otherwise it records SKIPPED and exits 3."
+      quote: "A7 on its own records SKIPPED and exits 3."
+  remoteShell:
+    - tool: D3
+      status: conditional
+      reason: "Must run in the signed-in user's own session (it changes that user's Outlook profile); a remote shell running as SYSTEM or another account is refused."
+      quote: "run it as the logged-on user"
+    - tool: D2
+      status: unsupported
+      reason: "The reset drops the network connection and needs a restart: run it with someone at the machine, or on a remote session that survives a restart."
+      quote: "run it with someone at the machine"
+
+  # Self-extracting paste blocks: a block that writes the script (and its data files) to a new
+  # temporary folder and runs it from there as a file. Offered only where verified. The owner
+  # changes a status to "verified" after the hand test in docs/portal/delivery.md.
+  pasteVerification:
+    Windows:
+      status: pending
+      note: "Generated block not yet run in Windows PowerShell 5.1 (hand test D-1 in docs/portal/delivery.md)."
+    macOS:
+      status: pending
+      note: "Generated block not yet run under macOS /bin/bash 3.2 (hand test D-2 in docs/portal/delivery.md)."
+    Linux:
+      status: verified
+      note: "Verified on every portal build by tests/delivery.test.ts: each block is run under bash with --help and the written files are compared with the originals."
