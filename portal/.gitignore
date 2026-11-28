@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Generated at build time from the repository (npm run catalog)
+catalog/.generated/
+public/catalog.json
+public/files/
+coverage/
+*.tsbuildinfo

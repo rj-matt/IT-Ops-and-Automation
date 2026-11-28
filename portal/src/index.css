@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/*
+  Automation Hub design tokens (Brand Kit & UI Design Specification).
+
+  Foundation   navy / graphite surfaces, ~75% of the screen
+  Blue         interactive: primary buttons, links, selection, focus (~15%)
+  Teal         brand accent: wordmark, section markers, code and identifiers (~7%)
+  Semantic     success / warning / error / info for real states only. Gold-amber is the
+               warning colour and is never decorative.
+
+  Contrast (WCAG AA, measured on background, sidebar, surface and elevated surface):
+  text-primary 14.4-17.3, text-secondary 8.4-10.1, text-muted 4.9-5.8. blue-primary is 4.2 on
+  the background, so it is used for fills (white text on it: 4.5) and borders, and
+  blue-bright (5.3-6.3) where blue is text. text-disabled is for disabled controls only.
+*/
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ah-bg: #0b1119;
+  --ah-sidebar: #0c141d;
+  --ah-surface: #111d29;
+  --ah-elevated: #162433;
+  --ah-hover: #1a2c3d;
+  --ah-border: #26394a;
+  --ah-border-subtle: #1c2b38;
+
+  --ah-blue-deep: #073b75;
+  --ah-blue: #1678d3;
+  --ah-blue-bright: #269bf0;
+  --ah-blue-light: #79c6f2;
+  --ah-teal-deep: #07565e;
+  --ah-teal: #12b8b5;
+  --ah-teal-bright: #25d6d3;
+  --ah-teal-light: #87e1de;
+
+  --ah-text: #f1f5f9;
+  --ah-text-2: #b1bfcd;
+  --ah-text-3: #7d91a5;
+  --ah-text-disabled: #506273;
+
+  --ah-success: #36b98a;
+  --ah-warning: #d4a64a;
+  --ah-error: #e05c64;
+  --ah-info: #4c9fe8;
+
+  --ah-blue-soft: rgb(22 120 211 / 0.14);
+  --ah-teal-soft: rgb(18 184 181 / 0.1);
+  --ah-nav-active: rgb(7 59 117 / 0.55);
+
+  --ah-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ah-fast: 130ms;
+  --ah-medium: 180ms;
+}
+
+/* Optional light theme: same roles, inverted foundation. */
+html:not(.dark) {
+  --ah-bg: #f4f6f9;
+  --ah-sidebar: #edf1f5;
+  --ah-surface: #ffffff;
+  --ah-elevated: #ffffff;
+  --ah-hover: #e8eef4;
+  --ah-border: #cdd7e1;
+  --ah-border-subtle: #e0e6ec;
+  --ah-blue-deep: #cfe2f6;
+  --ah-blue: #1468b8;
+  --ah-blue-bright: #0f5aa1;
+  --ah-blue-light: #1468b8;
+  --ah-teal-deep: #cdeceb;
+  --ah-teal: #0b7f7d;
+  --ah-teal-bright: #08706e;
+  --ah-teal-light: #0b7f7d;
+  --ah-text: #0b1119;
+  --ah-text-2: #3a4b5c;
+  --ah-text-3: #566a7e;
+  --ah-text-disabled: #9aa8b6;
+  --ah-success: #1d7d5b;
+  --ah-warning: #8a6514;
+  --ah-error: #b8343d;
+  --ah-info: #1d65aa;
+  --ah-blue-soft: rgb(20 104 184 / 0.1);
+  --ah-teal-soft: rgb(11 127 125 / 0.09);
+  --ah-nav-active: rgb(20 104 184 / 0.1);
+}
+
+@theme inline {
+  --font-display: 'Space Grotesk', 'Inter Variable', sans-serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --color-bg: var(--ah-bg);
+  --color-sidebar: var(--ah-sidebar);
+  --color-surface: var(--ah-surface);
+  --color-elevated: var(--ah-elevated);
+  --color-hover: var(--ah-hover);
+  --color-line: var(--ah-border-subtle);
+  --color-line-strong: var(--ah-border);
+  --color-fg: var(--ah-text);
+  --color-fg-2: var(--ah-text-2);
+  --color-fg-3: var(--ah-text-3);
+  --color-fg-disabled: var(--ah-text-disabled);
+  --color-blue-deep: var(--ah-blue-deep);
+  --color-blue: var(--ah-blue);
+  --color-blue-fill: var(--ah-blue);
+  --color-blue-text: var(--ah-blue-bright);
+  --color-blue-light: var(--ah-blue-light);
+  --color-blue-soft: var(--ah-blue-soft);
+  --color-teal: var(--ah-teal);
+  --color-teal-bright: var(--ah-teal-bright);
+  --color-teal-deep: var(--ah-teal-deep);
+  --color-teal-soft: var(--ah-teal-soft);
+  --color-nav-active: var(--ah-nav-active);
+  --color-pass: var(--ah-success);
+  --color-warn: var(--ah-warning);
+  --color-fail: var(--ah-error);
+  --color-info: var(--ah-info);
+  --color-skip: var(--ah-text-3);
+  --color-error: var(--ah-text-2);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+
+  --ease-ah: var(--ah-ease);
+}
+
+@layer base {
+  html {
+    background: var(--ah-bg);
+    color: var(--ah-text);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss03';
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  h1, h2, h3 { font-family: var(--font-display); }
+  a, button, input, select, textarea, [role='radio'], [role='tab'] {
+    transition-duration: var(--ah-fast);
+    transition-timing-function: var(--ah-ease);
+  }
+  ::selection {
+    background: var(--ah-blue-soft);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ah-blue);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  code, kbd, samp, pre {
+    font-family: var(--font-mono);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ah-border-strong) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Section eyebrow: uppercase, letter-spaced mono, used selectively. */
+  .ah-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ah-text-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  /* The diagonal marker: the brand's signature angle (~40deg), at heading scale. */
+  .ah-eyebrow::before, .ah-mark::before {
+    content: '';
+    width: 10px;
+    height: 2px;
+    background: var(--ah-teal);
+    transform: rotate(-40deg);
+    flex: none;
+  }
+  .ah-mark { display: inline-flex; align-items: center; gap: 10px; }
+  .ah-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ah-text-3);
+  }
+  /* Sparse technical dot grid, barely perceptible. */
+  .ah-dots {
+    background-image: radial-gradient(color-mix(in srgb, var(--ah-text-3) 22%, transparent) 1px, transparent 1.2px);
+    background-size: 20px 20px;
+  }
+  .ah-prose {
+    color: var(--ah-text);
+    line-height: 1.65;
+    font-size: 13.5px;
+  }
+  .ah-prose h1, .ah-prose h2, .ah-prose h3, .ah-prose h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 1.6em 0 0.6em;
+    scroll-margin-top: 72px;
+  }
+  .ah-prose h2 { font-size: 17px; }
+  .ah-prose h3 { font-size: 15px; }
+  .ah-prose h4 { font-size: 13.5px; color: var(--ah-text-2); }
+  .ah-prose p, .ah-prose ul, .ah-prose ol { margin: 0.6em 0; }
+  .ah-prose ul { list-style: disc; padding-left: 1.3em; }
+  .ah-prose ol { list-style: decimal; padding-left: 1.4em; }
+  .ah-prose li { margin: 0.25em 0; }
+  .ah-prose a { color: var(--ah-blue-text); text-decoration: underline; text-underline-offset: 2px; }
+  .ah-prose strong { font-weight: 600; }
+  .ah-prose code {
+    font-size: 12px;
+    color: var(--ah-teal);
+    background: var(--ah-teal-soft);
+    padding: 0.08em 0.35em;
+    border-radius: 3px;
+  }
+  .ah-prose pre {
+    background: var(--ah-bg);
+    border: 1px solid var(--ah-border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 0.9em 0;
+  }
+  .ah-prose pre code { background: none; padding: 0; color: var(--ah-text); }
+  .ah-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin: 0.9em 0;
+    display: block;
+    overflow-x: auto;
+  }
+  .ah-prose th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--ah-text-2);
+    border-bottom: 1px solid var(--ah-border-strong);
+    padding: 6px 10px 6px 0;
+    white-space: nowrap;
+  }
+  .ah-prose td {
+    border-bottom: 1px solid var(--ah-border);
+    padding: 6px 10px 6px 0;
+    vertical-align: top;
+  }
+  .ah-prose hr { border-color: var(--ah-border); margin: 1.5em 0; }
+
+  /* Prism tokens (PowerShell and Bash only) */
+  .token.comment { color: var(--ah-text-3); font-style: italic; }
+  /* Code: brand blues and teals only, plus neutrals. */
+  .token.string { color: var(--ah-teal-light); }
+  .token.variable { color: var(--ah-teal-bright); }
+  .token.keyword, .token.function { color: var(--ah-blue-light); }
+  .token.operator, .token.punctuation { color: var(--ah-text-3); }
+  .token.number, .token.boolean { color: var(--ah-blue-bright); }
+  .token.namespace, .token.builtin, .token.parameter { color: var(--ah-text-2); }
+}

@@ -1,0 +1,70 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../src/app/App';
+import { catalog } from './catalog-data';
+
+const at = (hash: string) => { window.location.hash = hash; return render(<App catalog={catalog} />); };
+
+beforeEach(() => {
+  window.localStorage.clear();
+  // jsdom has no ResizeObserver / scrollTo
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  window.scrollTo = () => {};
+});
+
+describe('routing and pages', () => {
+  it('Overview: masthead, search, four domain cards', () => {
+    at('#/');
+    expect(screen.getByPlaceholderText('Search tools, tasks, or issues...')).toBeInTheDocument();
+    for (const d of ['Endpoint Systems', 'Core Infrastructure', 'Cloud Services', 'Security Operations']) {
+      expect(screen.getByRole('heading', { name: d })).toBeInTheDocument();
+    }
+  });
+
+  it('navigation shows only implemented sections', () => {
+    at('#/');
+    const nav = screen.getAllByRole('navigation', { name: 'Main' })[0];
+    const links = within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+$/, '').trim());
+    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder']));
+    expect(within(nav).queryByText(/Results Analyzer|Favorites|History|Documentation|Changelog/)).toBeNull();
+  });
+
+  it('Tool Library lists all tools and filters by search', async () => {
+    at('#/tools');
+    expect(screen.getByText('30 tools')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Search tools'), 'kerberos');
+    expect(screen.getByText(/^1 tool/)).toBeInTheDocument();
+  });
+
+  it('a domain page shows its tools only', () => {
+    at('#/domains/cloud-services');
+    expect(screen.getByRole('heading', { level: 1, name: 'Cloud Services' })).toBeInTheDocument();
+    expect(screen.getByText('4 tools')).toBeInTheDocument();
+  });
+
+  it('tool page shows details with their source', () => {
+    at('#/tools/B5');
+    expect(screen.getByRole('heading', { level: 1, name: /Disk space report/ })).toBeInTheDocument();
+    expect(screen.getAllByText('· script header').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: /Build command/ })).toHaveAttribute('href', expect.stringContaining('/builder/B5'));
+  });
+
+  it('change tools carry a warning', () => {
+    at('#/tools/D2');
+    expect(screen.getByRole('note')).toHaveTextContent(/changes the computer/i);
+  });
+
+  it('Command Builder renders a live command and updates it', async () => {
+    at('#/builder/B5?platform=Windows');
+    const cmd = await screen.findByLabelText('Generated command');
+    expect(cmd).toHaveTextContent('Get-DiskSpaceReport.ps1');
+    await userEvent.type(screen.getByLabelText(/-ScanSeconds/), '700');
+    expect(cmd).toHaveTextContent(/Fix the options/);
+  });
+
+  it('unknown routes and tools say so', () => {
+    at('#/tools/NOPE');
+    expect(screen.getByText(/No tool with the ID "NOPE"/)).toBeInTheDocument();
+  });
+});
