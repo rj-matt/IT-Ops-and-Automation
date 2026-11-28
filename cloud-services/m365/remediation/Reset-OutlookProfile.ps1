@@ -30,8 +30,8 @@
     re-opened (File > Open & Export > Open Outlook Data File). Shared mailboxes added by hand,
     signatures stored in the profile, and other per-profile settings must be set up again.
 
-    Rollback: set the default profile back (the exact command is printed), or import the saved
-    .reg file with Outlook closed. The new profile can then be removed in Control Panel > Mail.
+    Rollback: set the default profile back (the exact command is printed), or import the
+    saved .reg file with Outlook closed. The new profile can then be removed in Control Panel > Mail.
 
 .PARAMETER Force
     Do not ask for confirmation. Required for non-interactive runs. Even with -Force the script

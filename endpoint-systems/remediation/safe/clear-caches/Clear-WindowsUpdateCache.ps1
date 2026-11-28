@@ -9,8 +9,8 @@
     fail and reappear).
 
     What it does, in order:
-      1. Records the current state: the three services, both folders (size, file count), older
-         .old folders from previous runs, pending restart, free disk space.
+      1. Records the current state: the three services, both folders (size, file count),
+         older .old folders from previous runs, pending restart, free disk space.
       2. Prints the plan and asks you to type YES (skip with -Force; -WhatIf shows the plan only).
       3. Stops Windows Update (wuauserv), Cryptographic Services (cryptSvc) and BITS - only those
          that are running. If any will not stop, nothing is renamed and the stopped services are

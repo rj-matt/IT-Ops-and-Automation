@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
     Builds the technician package dist/MSP-Toolkit-<version>.zip: the scripts, the shared data
@@ -36,6 +35,7 @@
     Exit code     : 0 built, 1 refused or failed
     Version       : 1.1.0
 #>
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$Version = '',
