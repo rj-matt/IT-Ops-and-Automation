@@ -180,7 +180,7 @@ export function ToolPage() {
                       </Fact>
                     )}
                     <Fact label="RMM mode" source="code">{variant.supportsRmm ? 'Supported (-Rmm / --rmm). Not yet verified under a real RMM agent (hand test 8).' : 'No'}</Fact>
-                    <Fact label="Dry run" source="summary">{(() => {
+                    <Fact label="Dry run" source={variant.dryRun?.[active] ? 'summary' : 'code'}>{(() => {
                       const dr = variant.dryRun?.[active];
                       if (!dr) return tool.changesSystem ? 'No dry-run switch' : 'Not needed (read-only)';
                       return <span><span className="font-mono text-teal">{dr.flag}</span> {dr.verified ? 'verified on ' + active : <span className="text-warn">not verified on {active}: not offered</span>}<span className="block text-[11.5px] text-fg-3">{dr.evidence}</span></span>;
