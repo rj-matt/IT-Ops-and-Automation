@@ -157,8 +157,20 @@ export interface RmmPlatform {
   /** unconfirmed until the organization confirms it is in use (and its version) */
   status: 'unconfirmed' | 'confirmed' | 'retired';
   version?: string | null;
+  /** measured limits of the product's script editor / console; null until measured */
+  limits: { scriptChars: number | null; outputChars: number | null; timeoutSeconds: number | null };
   /** recorded acceptance-test findings only; empty until tests are run */
   findings: { tool: string; platform: Platform; result: 'passed' | 'failed' | 'limited'; note: string; testedOn: string }[];
+}
+
+/** Endpoint security products the acceptance tests run against (no exclusions are ever added). */
+export interface EndpointSecurityProduct {
+  id: string;
+  name: string;
+  status: 'unconfirmed' | 'confirmed' | 'retired';
+  version?: string | null;
+  /** recorded results per delivery method; empty until tested */
+  findings: { method: string; platform: Platform; result: 'passed' | 'blocked' | 'alerted'; note: string; testedOn: string }[];
 }
 
 export interface ValidationCell {
@@ -273,6 +285,8 @@ export interface Catalog {
   approvalsSource: { file: string; maintainers: number; entries: number };
   /** RMM platforms the acceptance tests cover; findings are recorded results only */
   rmmPlatforms: RmmPlatform[];
+  /** endpoint security products for acceptance testing; findings are recorded results only */
+  endpointSecurity: EndpointSecurityProduct[];
   /** superseded scripts kept in _archive/ (never published or offered) */
   archived: { file: string; archived: string; reason: string; replacedBy: string }[];
 }

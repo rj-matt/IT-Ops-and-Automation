@@ -18,16 +18,27 @@ at the end. A row passes only when every check in it passes.
 | M-U / M-A | macOS, `/bin/bash` 3.2 | standard user / `sudo` |
 | L-U / L-A | Linux (Ubuntu LTS and one other distribution in use) | standard user / `sudo` |
 | L-ROOT | Linux | root, non-interactive |
-| RMM-<product> | Each RMM product in use, Windows and macOS/Linux agents | the agent's shell step (SYSTEM / root) |
+| RMM-<product> | the RMM platforms in use (not named here): each one in use, with Windows and macOS/Linux agents | the agent's shell step (SYSTEM / root) |
+
+**Candidate platforms, all unconfirmed:**
+- RMM: the RMM platforms in use (not named here).
+- Endpoint security: the products in use (not named here).
+
+Which of them are in production, their versions, and their policies and deployment contexts
+are not yet confirmed. Record what the test device actually runs. Test only against products the
+organization confirms, with the policy as deployed. The candidates are metadata in
+`portal/catalog/supplement.yml` (`rmmPlatforms`, `endpointSecurity`) and appear in the portal as
+"not acceptance-tested".
 
 ## Checks per delivery method
 
 **A. Generated command** (all environments)
 1. Paste the command from the builder unchanged: it runs, and the output matches the options
    chosen.
-2. Every value that needs quoting arrives intact. Test spaces, an apostrophe, `$`, `&`, `;`,
-   and a non-ASCII letter. A value the builder refuses gives the builder's message, never a
-   wrong command.
+2. Every value that needs quoting arrives intact. On Windows, run hand test Q-1
+   (`docs/portal/delivery.md`): the generated `Test-Quoting.ps1` covers about 200 values for
+   `powershell.exe -File` and the RMM `cmd /c` line. On macOS and Linux the automated fuzz test
+   covers bash. A value the builder refuses gives the builder's message, never a wrong command.
 3. The exit code matches the result (0 OK, 1 WARN, 2 FAIL, 3 ERROR/not run): `$LASTEXITCODE` or
    `echo $?`.
 4. Dry run (change tools only, where offered): nothing changes. Compare the state before and
@@ -53,9 +64,12 @@ at the end. A row passes only when every check in it passes.
    record what remains.
 6. Exit code: the caller sees the script's exit code (`$LASTEXITCODE` / `$?`), not only a
    printed line.
-7. Endpoint security: the run is not blocked or quarantined, and no alert is raised. If it is,
-   record the product, the rule and the alert text. **Do not add an exclusion**; the method
-   stays restricted on that platform.
+7. Endpoint security (whatever the device runs): the run is not
+   blocked or quarantined, and no alert is raised. If it is, record the product, version, rule
+   and alert text. **Do not add an exclusion**; the method stays restricted on that platform.
+   Repeat for a package download (B) and for the RMM step (D).
+8. Size: the builder shows the block's size. Record whether that size went through the
+   terminal or RMM console intact (C1). Enter measured limits under `rmmPlatforms[].limits`.
 
 **D. RMM shell step** (each RMM product, Windows and macOS/Linux agents)
 1. The documented RMM command runs as SYSTEM/root with `-Rmm` / `--rmm`: no prompt, the summary
@@ -85,6 +99,10 @@ Tool / method:   <ID> / <A-E>
 Checks:          A1 pass, A2 pass, ... (with notes for anything not "pass")
 Result:          pass | fail | limited (<what is limited>)
 ```
+
+Record per product in the result: RMM product and agent version, endpoint security product and
+version, and the policy name if visible. Findings go under `rmmPlatforms[].findings` or
+`endpointSecurity[].findings`.
 
 When a row passes:
 - The maintainer updates the delivery status (`portal/catalog/supplement.yml`, `pasteVerification`).

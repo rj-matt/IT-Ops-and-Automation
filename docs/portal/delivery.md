@@ -46,7 +46,39 @@ sentence "Run from the technician's computer". Data files are the `.txt` files a
 
 Result 2026-11-27 (Linux, bash 5.2, pwsh 7.4.6): 49 passed.
 
+## Hardening (ADR-20), automated
+
+`portal/tests/delivery-hardening.test.ts` runs small synthetic scripts through real blocks:
+
+| Property | bash (bash 5) | PowerShell (pwsh 7) |
+|---|---|---|
+| Private folder | `mktemp -d` is mode 700; files written under umask 077 (600); the caller's umask is restored before the script runs | Owner-only ACL on Windows (hand test); mode 700 elsewhere, checked |
+| Cleanup | EXIT trap: normal end, script failure, TERM, Ctrl+C (INT to the process group) | `finally`: normal end, failure to start the script, checksum refusal |
+| Exit code to the caller | The subshell exits with the script's code: `$?` | `$LASTEXITCODE` is set; the session stays open |
+| Altered payload | Refused before anything runs | Refused before anything runs |
+
+Cleanup is **best effort**: a killed process, a reboot or power loss can leave the folder
+(`MSP-Portal-*` in TEMP, `msp-portal.*` in `$TMPDIR`). The checklist records what remains.
+
+`portal/tests/quoting-fuzz.test.ts` runs about 340 values (known-awkward plus seeded random)
+through the quoting for sh (bash) and for PowerShell. PowerShell is tested both in-process and
+through `pwsh -File`. Every accepted value must arrive byte for byte.
+
+The fuzz test found that PowerShell also ends single-quoted strings at typographic quotes (’).
+Those are now doubled. Values starting with an en or em dash, and typographic double quotes for
+PowerShell, are now refused.
+
 ## Hand tests that unlock the remaining platforms
+
+**Q-1. Quoting under Windows PowerShell 5.1 and cmd.** On a Windows test PC:
+1. Generate the test: `cd portal && npx tsx scripts/quoting-handtest.ts <folder>`.
+2. Copy the folder to the PC.
+3. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <folder>\Test-Quoting.ps1`.
+4. It passes every accepted value through `powershell.exe -File`, and the RMM shell-step line
+   through `cmd.exe /c`. Expect "0 failed". Any failure is a value the builder must refuse.
+
+The script's own logic was checked under pwsh 7: 205 cases, 0 failed.
+
 
 Recorded in `portal/catalog/supplement.yml` under `delivery.pasteVerification`; change the
 platform's `status` to `verified` (with the date and who ran it in `note`) after the test passes.
@@ -57,15 +89,25 @@ once through the remote shell the technicians use):
 1. In the portal, Command Builder, B5 Disk space report, Windows: temporarily set
    `delivery.pasteVerification.Windows.status: verified` in a local build (`npm run dev`), choose
    "Self-extracting block (PowerShell)", set `-ScanSeconds 30`, copy the block.
-2. Paste it into Windows PowerShell 5.1 (not 7). Check: the report runs; the last line is
-   `Exit code: 0`; the window stays open; `Get-ChildItem $env:TEMP -Filter 'MSP-Portal-*'` lists
-   nothing afterwards.
+2. Paste it into Windows PowerShell 5.1 (not 7). Check:
+   - The report runs.
+   - The last line is `Exit code: 0`, and `$LASTEXITCODE` is 0.
+   - The window stays open.
+   - While it runs, `icacls` on the `MSP-Portal-*` folder lists only the running account.
+   - Afterwards, `Get-ChildItem $env:TEMP -Filter 'MSP-Portal-*'` lists nothing.
+   - Run it again and press Ctrl+C during the scan: the folder is still removed.
 3. Paste it again with its middle line deleted. Check: "The paste was incomplete", nothing ran.
 4. Repeat 2 with B4 `-WhatIf` (change script, plan only).
 
 **D-2. macOS `/bin/bash` 3.2** (a Mac, in Terminal): the same with B5 `--scan-seconds 30` and the
-"Self-extracting block (bash)" for macOS. Check `EXIT=0` and that `ls "$TMPDIR" | grep msp-portal`
-lists nothing.
+"Self-extracting block (bash)" for macOS. Check:
+- `EXIT=0`, and `echo $?` afterwards prints 0.
+- `ls -ld` on the folder while it runs shows `drwx------`.
+- Ctrl+C during the scan still removes the folder.
+- `ls "$TMPDIR" | grep msp-portal` lists nothing afterwards.
+
+**D-3. Linux** (a real endpoint, not a container): the same as D-2 under the distribution's
+bash. The Linux block was held back again on 2026-11-30 (ADR-19).
 
 **B4 list through `-File`** (unchanged, still restricted):
 
