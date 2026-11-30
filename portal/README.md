@@ -5,8 +5,8 @@ build the command to run it. It is built from the repository at build time and r
 the browser. It never runs a script, has no backend and sends nothing anywhere.
 
 Status: **prototype** (Overview, Tool Library, tool pages with delivery, Command Builder with
-paste blocks). Not deployed: hosting with Entra sign-in is proposed in
-`docs/portal/hosting-options.md`. Results Analyzer, Runbooks, Compatibility Matrix and Changelog
+paste blocks). Not deployed: zero-cost hosting with Entra sign-in is proposed in
+`docs/portal/zero-cost-architecture.md` (decisions: `docs/portal/decision-register.md`). Results Analyzer, Runbooks, Compatibility Matrix and Changelog
 are not built yet (see `docs/portal/remaining-surfaces-audit.md`). Decisions: `ARCHITECTURE.md`;
 delivery: `docs/portal/delivery.md`.
 

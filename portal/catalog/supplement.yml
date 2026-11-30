@@ -397,4 +397,4 @@ delivery:
       note: "Generated block not yet run under macOS /bin/bash 3.2 (hand test D-2 in docs/portal/delivery.md)."
     Linux:
       status: pending
-      note: "Automated tests only (tests/delivery.test.ts runs each block under bash in a container). Held until the block hardening and the technician acceptance checklist pass on a real Linux endpoint (docs/portal/decision-register.md, B3)."
+      note: "Automated tests only (tests/delivery.test.ts runs each block under bash in a container). Held until the block hardening and the technician acceptance checklist pass on a real Linux endpoint (docs/portal/decision-register.md, ADR-19)."

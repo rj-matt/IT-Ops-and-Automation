@@ -3,7 +3,7 @@
 # Interim: the repository owner until maintainers are designated (docs/operations/README.md).
 # Enforcement ("require review from code owners" in branch protection or a ruleset) depends on
 # the GitHub plan. On GitHub Free it is available for public repositories only; for a private
-# repository it needs a paid plan, which this project does not buy (decision register A10).
+# repository it needs a paid plan, which this project does not buy (docs/portal/decision-register.md, ADR-12).
 
 *                               @rj-matt
 

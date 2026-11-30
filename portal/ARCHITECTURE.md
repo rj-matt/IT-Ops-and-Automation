@@ -21,6 +21,11 @@ needs them.
 
 ## Decisions
 
+> **Superseded as the list of record.** The current decisions are in
+> `docs/portal/decision-register.md` (ADR-01 onward), which maps every ID below to its ADR.
+> Kept for history. Rows A7, A11, A17 and A21 have been overtaken by ADR-35/37, ADR-17, ADR-19
+> and ADR-31.
+
 | # | Decision | Why |
 |---|---|---|
 | A1 | Catalog unit is the **catalog ID** (A1…E4, Bundle, RC4, IdleLock); each tool has Windows / macOS / Linux variants. | The repository is organized that way; one tool = one ID on every platform. |
@@ -55,8 +60,10 @@ needs them.
 | Validation status | `docs/toolkit-review/final-summary.md` | Build |
 | RMM / remote-shell limits documented in prose | README | `supplement.yml` **quotes** them; the build verifies each quote |
 | Releases | git tags | Build |
+| Operational approval | `docs/operations/approvals.yml` (schema-checked) | Build; never derived from validation or releases |
+| Dry-run verification | `final-summary.md` (a passing run with the switch) | Build |
 | Archived scripts | `_archive/README.md` | Build |
-| Card titles, domain descriptions, traffic notes, workflow drafts, paste verification | `portal/catalog/supplement.yml` (portal-only facts) | Build; unknown IDs fail the build |
+| Card titles, domain descriptions, traffic notes, workflow drafts, paste verification, RMM platforms | `portal/catalog/supplement.yml` (portal-only facts) | Build; unknown IDs fail the build |
 
 ## Deviations from the brief
 

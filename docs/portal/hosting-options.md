@@ -1,5 +1,9 @@
 # Automation Hub hosting: options for authenticated, internal access (for review)
 
+> **Superseded on 2026-11-30.** The project must add no cost (ADR-01), so the Azure Static Web
+> Apps Standard recommendation below no longer applies. See `zero-cost-architecture.md`. This
+> document is kept for its research.
+
 **Status: recommendation only. Nothing is deployed, and no hosting account, app registration or
 DNS record has been created.** Prices and plan limits were checked on 2026-11-27 (sources at the end).
 
