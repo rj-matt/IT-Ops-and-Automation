@@ -92,7 +92,8 @@ function Sidebar({ onOpenPalette }: { onOpenPalette: () => void }) {
       <div className="border-t border-line px-5 py-3">
         <div className="flex items-center justify-between">
           <div className="font-mono text-[10.5px] leading-relaxed text-fg-3">
-            <div>v{BRAND.version} · catalog <span title={c.repository.commit ?? ''}>{c.repository.commit?.slice(0, 7) ?? 'local'}</span></div>
+            <div data-testid="release-id" title={`Commit ${c.release.commit ?? 'unknown'}`}>Release {c.release.id}</div>
+            <div className={c.release.signed ? '' : 'text-warn'} title={c.release.signed ? 'Release manifest signature verified' : 'No signed release manifest: files are checked against this release\'s own record (integrity), but nothing proves who built it.'}>{c.release.signed ? 'Signed release' : 'Unsigned build'}{c.release.dirty ? ' · uncommitted changes' : ''}</div>
             <div>{BRAND.organization}</div>
           </div>
           <div className="flex items-center">

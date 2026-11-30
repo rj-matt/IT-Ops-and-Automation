@@ -4,6 +4,7 @@ import type { DeliveryMethod, DeliveryStatus, Platform, ScriptVariant, Tool } fr
 import { Badge } from '../../components/ui/badge';
 import { buttonVariants } from '../../components/ui/button';
 import { formatBytes } from '../../lib/utils';
+import { VerifiedDownload } from '../../components/VerifiedDownload';
 import { useLoadedCatalog } from '../../app/catalog';
 import { platformState } from '../../lib/approval';
 
@@ -36,7 +37,6 @@ export function DeliveryStatusBadge({ status }: { status: DeliveryStatus }) {
 export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant: ScriptVariant; platform: Platform }) {
   const methods = [...(variant.delivery[platform] ?? [])].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const pkg = variant.packages[platform];
-  const base = import.meta.env.BASE_URL;
   const canPaste = methods.some((m) => m.id === 'paste' && (m.status === 'supported' || m.status === 'conditional'));
   const c = useLoadedCatalog();
   const approved = platformState(tool, platform) === 'production';
@@ -50,8 +50,8 @@ export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant
       )}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Link to={`/builder/${tool.id}?platform=${platform}`} className={buttonVariants({ variant: 'primary' })}><SquareTerminal />{canPaste ? 'Build command or paste block' : 'Build command'}</Link>
-        {pkg && <a href={`${base}${pkg.path}`} download className={buttonVariants({ variant: 'secondary' })}><PackageOpen />Package <span className="font-mono text-[11px] text-fg-3">{formatBytes(pkg.bytes)}</span></a>}
-        <a href={`${base}${variant.downloadPath}`} download={variant.fileName} className={buttonVariants({ variant: 'ghost' })}><Download />{variant.fileName}</a>
+        {pkg && <VerifiedDownload sha256={pkg.sha256} name={pkg.path.split('/').pop()!} className={buttonVariants({ variant: 'secondary' })}><PackageOpen />Package <span className="font-mono text-[11px] text-fg-3">{formatBytes(pkg.bytes)}</span></VerifiedDownload>}
+        <VerifiedDownload sha256={variant.sha256} name={variant.fileName} className={buttonVariants({ variant: 'ghost' })}><Download />{variant.fileName}</VerifiedDownload>
         <span className="text-[12.5px] text-fg-3">
           Runs on {tool.runOn === 'technician' ? 'the technician’s computer' : tool.runOn === 'either' ? 'any computer with the results' : 'the computer being checked'}.
         </span>

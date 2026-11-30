@@ -7,3 +7,4 @@ public/files/
 coverage/
 *.tsbuildinfo
 public/packages/
+public/data/

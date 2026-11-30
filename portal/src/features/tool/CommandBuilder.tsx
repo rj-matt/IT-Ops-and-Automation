@@ -7,6 +7,7 @@ import {
   type ContextId, type Values,
 } from '../../lib/command';
 import { bashBlock, blockSize, powershellBlock, type PasteFile } from '../../lib/paste';
+import { loadFileBytes } from '../../lib/data';
 import { normalizeName } from '../../lib/names';
 import { Input, Select } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
@@ -75,18 +76,15 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
   useEffect(() => {
     if (!isPaste || result.errors.length) { setBlock({ text: null, error: null }); return; }
     let cancelled = false;
-    const load = async (path: string, sha?: string): Promise<PasteFile> => {
-      const r = await fetch(`${import.meta.env.BASE_URL}files/${path}`);
-      if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-      const bytes = new Uint8Array(await r.arrayBuffer());
-      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map((b) => b.toString(16).padStart(2, '0')).join('');
-      if (sha && digest !== sha) throw new Error(`${path}: the published file does not match the catalog`);
-      return { name: path.split('/').pop()!, bytes, sha256: digest };
+    const load = async (path: string): Promise<PasteFile> => {
+      const sha = catalog.files[`files/${path}`]?.sha256;
+      const name = path.split('/').pop()!;
+      return { name, bytes: await loadFileBytes(sha ?? '', name), sha256: sha ?? '' };
     };
-    Promise.all([load(variant.path, variant.sha256), ...variant.dataFiles.map((d) => load(d))])
+    Promise.all([load(variant.path), ...variant.dataFiles.map((d) => load(d))])
       .then((files) => {
         if (cancelled) return;
-        const h = { toolId: tool.id, version: variant.version };
+        const h = { toolId: tool.id, version: variant.version, release: catalog.release.id };
         const text = context === 'paste-windows'
           ? powershellBlock(files, variant.fileName, result.args, h)
           : bashBlock(files, variant.fileName, result.args, h, { sudo: settings.builder.useSudo });

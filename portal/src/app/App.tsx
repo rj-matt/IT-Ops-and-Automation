@@ -15,10 +15,16 @@ function Loaded() {
   if (error) {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
-        <div>
+        <div className="max-w-[560px]">
           <div className="ah-eyebrow mb-2">Automation Hub</div>
-          <p className="text-fg">The script catalog could not be loaded.</p>
-          <p className="mt-1 font-mono text-[12px] text-fg-3">{error}</p>
+          <p className="text-fg">{error.integrity ? 'This release is incomplete, still synchronizing, or was changed.' : 'The script catalog could not be loaded.'}</p>
+          <p className="mt-1 font-mono text-[12px] text-fg-3">{error.message}</p>
+          {error.integrity && (
+            <p className="mt-3 text-[13px] text-fg-2">
+              Nothing from it is shown. Wait for OneDrive to finish synchronizing and reload, or open
+              Automation Hub again from its launcher (it offers the previous release).
+            </p>
+          )}
         </div>
       </div>
     );

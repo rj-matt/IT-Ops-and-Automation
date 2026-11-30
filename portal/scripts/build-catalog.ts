@@ -686,9 +686,30 @@ function main() {
   const symptoms: Symptom[] = supplement.symptoms.map((s) => ({ ...s, keywords: s.keywords ?? [], reviewed: !!s.reviewed }));
 
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() || 'main';
+  // release identity: commit date + short commit; "-dev" when the toolkit or portal sources have
+  // uncommitted changes (build outputs and node_modules are ignored by git)
+  const head = git(['rev-parse', 'HEAD']).trim() || null;
+  if (raw.commit && head && raw.commit !== head) warn('portal/catalog/.generated/raw-catalog.json', `extracted at ${raw.commit.slice(0, 7)}, building at ${head.slice(0, 7)}: run "npm run catalog" to extract again`);
+  const short = (head ?? 'nocommit').slice(0, 7);
+  const commitDay = (git(['log', '-1', '--format=%cs']).trim() || new Date().toISOString().slice(0, 10)).replace(/-/g, '.');
+  const dirty = git(['status', '--porcelain']).trim() !== '';
+  const release = { id: `${commitDay}-${short}${dirty ? '-dev' : ''}`, commit: head, dirty, signed: false };
+
+  // every published file with its hash (downloads and paste blocks are checked against these)
+  const fileIndex: Record<string, { sha256: string; bytes: number }> = {};
+  for (const f of listFiles(filesDir)) {
+    const buf = readFileSync(join(repoRoot, f));
+    fileIndex[f.replace(/^portal\/public\//, '')] = { sha256: sha256(buf), bytes: buf.length };
+  }
+  for (const f of listFiles(pkgDir)) {
+    const buf = readFileSync(join(repoRoot, f));
+    fileIndex[f.replace(/^portal\/public\//, '')] = { sha256: sha256(buf), bytes: buf.length };
+  }
   const catalog: Catalog = {
     schemaVersion: 1,
     product: 'Automation Hub',
+    release,
+    files: fileIndex,
     repository: { url: REPO_URL, owner: REPO.owner, name: REPO.name, commit: raw.commit, branch },
     generatedAt: new Date().toISOString(),
     tools,
@@ -716,9 +737,33 @@ function main() {
     for (const e of errors) console.error(`error: ${e}`);
     process.exit(1);
   }
-  writeFileSync(join(outDir, 'catalog.json'), JSON.stringify(catalog));
+  const catalogJson = JSON.stringify(catalog);
+  writeFileSync(join(outDir, 'catalog.json'), catalogJson);
+  writeDataChunks(catalogJson, catalog);
   const nFiles = listFiles(filesDir).length;
   console.log(`catalog.json: ${tools.length} tools, ${tools.reduce((n, t) => n + t.variants.length, 0)} scripts, ${nFiles} files published, ${warnings.length} warnings`);
+}
+
+/**
+ * Data chunks: the app loads everything through <script> tags, never fetch(), so one build works
+ * from a synchronized folder (file://, where fetch is blocked) and on a web host, and the page can
+ * forbid all connections (CSP connect-src 'none'). Each chunk calls window.__AH_DATA(key, payload);
+ * the app checks the payload's SHA-256 against the release record (catalog) or the catalog
+ * (files) before using it, so a partly synchronized or altered release is detected.
+ */
+function writeDataChunks(catalogJson: string, catalog: Catalog) {
+  const dataDir = join(outDir, 'data');
+  rmSync(dataDir, { recursive: true, force: true });
+  mkdirSync(join(dataDir, 'f'), { recursive: true });
+  const chunk = (key: string, payload: string) => `window.__AH_DATA(${JSON.stringify(key)},${JSON.stringify(payload)});\n`;
+  writeFileSync(join(dataDir, 'catalog.js'), chunk('catalog', catalogJson));
+  for (const [path, f] of Object.entries(catalog.files)) {
+    const buf = readFileSync(join(outDir, path));
+    if (sha256(buf) !== f.sha256) throw new Error(`${path}: changed while the data chunks were written`);
+    writeFileSync(join(dataDir, 'f', `${f.sha256}.js`), chunk(f.sha256, buf.toString('base64')));
+  }
+  const record = { ...catalog.release, catalog: { file: 'data/catalog.js', sha256: createHash('sha256').update(catalogJson, 'utf8').digest('hex') } };
+  writeFileSync(join(dataDir, 'release.json'), JSON.stringify(record));
 }
 
 /** Structural checks; returns error messages. Also used by the tests. */
