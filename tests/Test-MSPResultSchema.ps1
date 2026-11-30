@@ -28,7 +28,7 @@
     Risk Level    : Read-Only (reads files only)
     Prerequisites : Windows PowerShell 5.1 or PowerShell 7 | Admin: No | Modules: none
     Exit code     : 0 all valid, 1 any failure, 2 no files found
-    Version       : 1.0.0
+    Version       : 1.0.1
 #>
 [CmdletBinding()]
 param(
@@ -66,7 +66,8 @@ function Test-ResultFile {
     catch {
         return [pscustomobject]@{ File = $File; Result = 'FAIL'; Errors = @('Not valid JSON: ' + $_.Exception.Message); Warnings = @() }
     }
-    if (-not (Test-IsObject $data)) {
+    # ConvertFrom-Json unwraps a one-element top-level array into its element: check the raw text.
+    if (-not (Test-IsObject $data) -or $raw.TrimStart([char]0xFEFF, ' ', "`t", "`r", "`n").StartsWith('[')) {
         return [pscustomobject]@{ File = $File; Result = 'FAIL'; Errors = @('Top level is not a JSON object.'); Warnings = @() }
     }
     $names = @($data.PSObject.Properties.Name)
