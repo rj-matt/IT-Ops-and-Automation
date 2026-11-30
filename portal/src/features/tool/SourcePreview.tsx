@@ -3,8 +3,10 @@ import { ChevronsUpDown, Download, ExternalLink } from 'lucide-react';
 import type { ScriptVariant } from '../../types/catalog';
 import { Highlighted, CopyButton } from '../../components/CodeBlock';
 import { buttonVariants } from '../../components/ui/button';
+import { loadFileBytes } from '../../lib/data';
+import { VerifiedDownload } from '../../components/VerifiedDownload';
 
-export function SourcePreview({ variant, fileUrl, ghUrl }: { variant: ScriptVariant; fileUrl: string; ghUrl: string }) {
+export function SourcePreview({ variant, ghUrl }: { variant: ScriptVariant; ghUrl: string }) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -12,12 +14,12 @@ export function SourcePreview({ variant, fileUrl, ghUrl }: { variant: ScriptVari
   useEffect(() => {
     let cancelled = false;
     setText(null); setError(null);
-    fetch(fileUrl)
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+    loadFileBytes(variant.sha256, variant.fileName)
+      .then((b) => new TextDecoder().decode(b))
       .then((t) => { if (!cancelled) setText(t.replace(/^﻿/, '').replace(/\r\n/g, '\n')); })
       .catch((e: unknown) => { if (!cancelled) setError(String(e)); });
     return () => { cancelled = true; };
-  }, [fileUrl]);
+  }, [variant.sha256, variant.fileName]);
 
   const parts = useMemo(() => {
     if (text === null) return null;
@@ -44,7 +46,7 @@ export function SourcePreview({ variant, fileUrl, ghUrl }: { variant: ScriptVari
             </button>
           )}
           {text && <CopyButton text={text} label="Copy source" />}
-          <a href={fileUrl} download={variant.fileName} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><Download />Download</a>
+          <VerifiedDownload sha256={variant.sha256} name={variant.fileName} className={buttonVariants({ variant: 'ghost', size: 'sm' })}><Download />Download</VerifiedDownload>
           <a href={ghUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'ghost', size: 'sm' })}><ExternalLink />GitHub</a>
         </div>
       </div>

@@ -12,6 +12,7 @@ import { CodeBlock } from '../../components/CodeBlock';
 import { HelpText } from '../../components/HelpText';
 import { buttonVariants } from '../../components/ui/button';
 import { SourcePreview } from './SourcePreview';
+import { VerifiedDownload } from '../../components/VerifiedDownload';
 import { DeliveryPanel } from './DeliveryPanel';
 import { ParameterTable } from './ParameterTable';
 import type { Catalog, Platform, ScriptVariant, Tool } from '../../types/catalog';
@@ -57,7 +58,6 @@ export function ToolPage() {
   const variant = useMemo(() => (tool && active ? variantFor(tool, active) : undefined), [tool, active]);
   if (!tool || !variant || !active) return <NotFound what={`No tool with the ID "${id}".`} />;
 
-  const fileUrl = `${import.meta.env.BASE_URL}${variant.downloadPath}`;
   const ghUrl = `${c.repository.url}/blob/${c.repository.commit ?? 'main'}/${variant.path}`;
   const lang = variant.language === 'bash' ? 'bash' : 'powershell';
   const versions = [...new Set(tool.variants.map((v) => v.version).filter(Boolean))];
@@ -71,7 +71,7 @@ export function ToolPage() {
         actions={
           <>
             <a href={ghUrl} target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub (opens in a new tab)" className={buttonVariants({ variant: 'ghost', size: 'icon' })}><FolderGit2 /></a>
-            <a href={fileUrl} download={variant.fileName} className={buttonVariants({ variant: 'secondary' })}><Download />Download</a>
+            <VerifiedDownload sha256={variant.sha256} name={variant.fileName} className={buttonVariants({ variant: 'secondary' })}><Download />Download</VerifiedDownload>
             <Link to={`/builder/${tool.id}?platform=${active}`} className={buttonVariants({ variant: 'primary' })}><SquareTerminal />Build command</Link>
           </>
         }>
@@ -175,7 +175,7 @@ export function ToolPage() {
                     {variant.dataFiles.length > 0 && (
                       <Fact label="Data files" source="code">
                         {variant.dataFiles.map((f) => (
-                          <div key={f}><a className="font-mono text-[12px] text-blue-text hover:underline" href={`${import.meta.env.BASE_URL}files/${f}`} download>{f.split('/').pop()}</a> <span className="text-fg-3">(keep next to the script)</span></div>
+                          <div key={f}><VerifiedDownload sha256={c.files[`files/${f}`]?.sha256} name={f.split('/').pop()!} className="font-mono text-[12px] text-blue-text hover:underline">{f.split('/').pop()}</VerifiedDownload> <span className="text-fg-3">(keep next to the script)</span></div>
                         ))}
                       </Fact>
                     )}
@@ -218,7 +218,7 @@ export function ToolPage() {
           </TabsContent>
 
           <TabsContent value="source">
-            <SourcePreview variant={variant} fileUrl={fileUrl} ghUrl={ghUrl} />
+            <SourcePreview variant={variant} ghUrl={ghUrl} />
           </TabsContent>
         </Tabs>
       </Page>

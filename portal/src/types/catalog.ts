@@ -266,9 +266,22 @@ export interface CatalogWarning {
   message: string;
 }
 
+/** Identity of one build: shown in the UI and carried by every paste block and download. */
+export interface ReleaseIdentity {
+  /** YYYY.MM.DD-<short commit> (commit date); "-dev" when built from uncommitted changes */
+  id: string;
+  commit: string | null;
+  dirty: boolean;
+  /** signed release manifest verified (ADR-25). False for every build until signing exists. */
+  signed: boolean;
+}
+
 export interface Catalog {
   schemaVersion: 1;
   product: string;
+  release: ReleaseIdentity;
+  /** every published file (scripts, data files, packages) with its SHA-256; downloads are checked against it */
+  files: Record<string, { sha256: string; bytes: number }>;
   repository: { url: string; owner: string; name: string; commit: string | null; branch: string };
   generatedAt: string;
   tools: Tool[];

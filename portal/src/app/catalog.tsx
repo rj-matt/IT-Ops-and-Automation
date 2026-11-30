@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Catalog, Tool } from '../types/catalog';
+import { loadCatalogText, releaseRecord, ReleaseIntegrityError } from '../lib/data';
 
 interface CatalogState {
   catalog: Catalog | null;
-  error: string | null;
+  error: { message: string; integrity: boolean } | null;
   tool: (id: string | undefined) => Tool | undefined;
 }
 
@@ -11,18 +12,19 @@ const Ctx = createContext<CatalogState>({ catalog: null, error: null, tool: () =
 
 export function CatalogProvider({ children, initial }: { children: ReactNode; initial?: Catalog }) {
   const [catalog, setCatalog] = useState<Catalog | null>(initial ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; integrity: boolean } | null>(null);
 
   useEffect(() => {
     if (initial) return;
     let cancelled = false;
-    fetch(`${import.meta.env.BASE_URL}catalog.json`, { cache: 'no-cache' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`catalog.json: HTTP ${r.status}`);
-        return r.json() as Promise<Catalog>;
+    loadCatalogText()
+      .then((text) => {
+        const c = JSON.parse(text) as Catalog;
+        const rec = releaseRecord();
+        if (rec && c.release?.id !== rec.id) throw new ReleaseIntegrityError(`The catalog is from release ${c.release?.id ?? 'unknown'}, this page from ${rec.id}.`, 'mismatch');
+        if (!cancelled) setCatalog(c);
       })
-      .then((c) => { if (!cancelled) setCatalog(c); })
-      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
+      .catch((e: unknown) => { if (!cancelled) setError({ message: e instanceof Error ? e.message : String(e), integrity: e instanceof ReleaseIntegrityError }); });
     return () => { cancelled = true; };
   }, [initial]);
 
