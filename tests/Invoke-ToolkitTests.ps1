@@ -46,6 +46,7 @@
          refusals, B2 passive and A7 not run without -ActiveNetwork, A4 -ScanLan and A6 -Online
          SKIPPED without -ActiveNetwork, D2 refused),
          tests/Test-BuildRelease.ps1 (tools/Build-Release.ps1 package contents and refusals,
+         PowerShell 7 only), tests/Test-CIScope.ps1 (tools/Get-CIScope.ps1 job selection,
          PowerShell 7 only) and
          tests/bash/test-scripts-mocked.sh under every bash (Linux scripts, Linux branches and
          macOS paths not reachable here, with stub commands; no network traffic is possible)
@@ -95,7 +96,7 @@
                     macOS/Linux: PowerShell 7 and bash
                     All: PSScriptAnalyzer (module path or %LOCALAPPDATA%\PSModules), ShellCheck
     Exit code     : 0 when every step that ran passed, 1 otherwise
-    Version       : 2.13.0
+    Version       : 2.14.0
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Add-Result (Step, Result, Detail) is called ~50 times; positional calls keep each step on one readable line.')]
 [CmdletBinding()]
@@ -531,6 +532,13 @@ $logic = @(
     @{ Name = 'Set-InactivityTimeout and RC4 audit against mocked cmdlets'; File = 'Test-WindowsHardeningAuditLogic.ps1' }
     @{ Name = 'RMM mode as SYSTEM: exit codes, summary line, results folder, refusals'; File = 'Test-RmmMode.ps1' }
 )
+# The CI scope classifier needs PowerShell 7 and git (any platform).
+if ($pwsh) {
+    $out = & { $ErrorActionPreference = 'Continue'; & $pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'Test-CIScope.ps1') 2>&1 }
+    if ($LASTEXITCODE -eq 0) { Add-Result 'CI scope: change-aware job selection, doubt runs everything (PowerShell 7)' PASS ((@($out) | Select-Object -Last 1) -join '') }
+    else { Add-Result 'CI scope: change-aware job selection, doubt runs everything (PowerShell 7)' FAIL ((@($out) | Where-Object { "$_" -match 'FAIL|passed' }) -join "`n") }
+}
+else { Add-Result 'CI scope: change-aware job selection' 'NOT RUN' 'needs PowerShell 7 (pwsh)' }
 foreach ($t in $logic) {
     foreach ($h in $hosts) {
         $out = & { $ErrorActionPreference = 'Continue'; & $h.Exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here $t.File) 2>&1 }
