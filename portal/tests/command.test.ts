@@ -32,7 +32,7 @@ describe('quoting', () => {
     expect(unsafeValue('say "hi"', 'powershell')).toMatch(/Double quotes/);
     expect(unsafeValue('50%', 'cmd')).toMatch(/%/);
     expect(unsafeValue('line\nbreak', 'sh')).toMatch(/Line breaks/);
-    expect(unsafeValue('-Force', 'sh')).toMatch(/start with "-"/);
+    expect(unsafeValue('-Force', 'sh')).toMatch(/start with a dash/);
     expect(unsafeValue('C:\\My Folder\\', 'powershell')).toMatch(/trailing backslash/);
     expect(unsafeValue('Smith household', 'powershell')).toBeNull();
   });

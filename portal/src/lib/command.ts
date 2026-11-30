@@ -212,14 +212,14 @@ function shellOf(ctx: ContextId): Shell {
 export function unsafeValue(value: string, shell: Shell): string | null {
   if (/[\r\n]/.test(value)) return 'Line breaks cannot be passed on a command line.';
   if (/^\s|\s$/.test(value)) return 'Remove the spaces at the start or end.';
-  if (value.startsWith('-')) return 'A value cannot start with "-" (it would be read as a parameter name).';
+  if (/^[-\u2013\u2014\u2015]/.test(value)) return 'A value cannot start with a dash (it would be read as a parameter name).';
   // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f]/.test(value)) return 'Control characters are not allowed.';
   if (shell === 'powershell' && /\s/.test(value) && value.endsWith('\\')) {
     return 'Remove the trailing backslash: Windows PowerShell 5.1 would pass it as an escaped quote.';
   }
-  if (shell === 'powershell' && value.includes('"')) {
-    return 'Double quotes (") are not passed reliably to powershell.exe by Windows PowerShell 5.1. Remove them.';
+  if (shell === 'powershell' && /["\u201C\u201D\u201E]/.test(value)) {
+    return 'Double quotes (" or typographic quotes) are not passed reliably to powershell.exe by Windows PowerShell 5.1. Remove them.';
   }
   if (shell === 'cmd') {
     if (value.includes('"')) return 'Double quotes (") cannot be passed in an RMM shell step. Remove them.';
@@ -233,7 +233,9 @@ export function quote(value: string, shell: Shell): string {
   if (shell === 'powershell') {
     // Single-quoted PowerShell string: everything literal, ' doubled. Bare words only when they
     // cannot mean anything else to PowerShell (no @ splatting, no commas, no $ or `).
-    return /^[A-Za-z0-9_+:./\\-]+$/.test(value) ? value : `'${value.replace(/'/g, "''")}'`;
+    // PowerShell also ends a single-quoted string at the typographic single quotes, so each of
+    // those is doubled too.
+    return /^[A-Za-z0-9_+:./\\-]+$/.test(value) ? value : `'${value.replace(/['\u2018\u2019\u201A\u201B]/g, '$&$&')}'`;
   }
   if (shell === 'cmd') {
     // CommandLineToArgvW: inside "...", backslashes are literal unless they precede a quote,
