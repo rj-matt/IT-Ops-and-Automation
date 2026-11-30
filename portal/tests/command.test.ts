@@ -110,7 +110,7 @@ describe('commands for real scripts', () => {
 
   it('starts change scripts in plan-only mode and warns without it', () => {
     const t = tool('D1');
-    expect(initialValues(t, t.variants[0])).toEqual({ WhatIf: true });
+    expect(initialValues(t, t.variants[0], 'Windows')).toEqual({ WhatIf: true });
     expect(build('D1', 'Windows', 'powershell-file', { WhatIf: true }).command).toMatch(/-WhatIf$/);
     expect(build('D1', 'Windows', 'powershell-file', {}).warnings.join(' ')).toMatch(/CHANGES/);
   });
@@ -120,7 +120,7 @@ describe('commands for real scripts', () => {
       for (const v of t.variants) {
         for (const p of v.platforms) {
           for (const ctx of contextsFor(v, p)) {
-            const r = buildCommand({ tool: t, variant: v, platform: p, context: ctx.id, values: initialValues(t, v), settings: DEFAULT_SETTINGS });
+            const r = buildCommand({ tool: t, variant: v, platform: p, context: ctx.id, values: initialValues(t, v, p), settings: DEFAULT_SETTINGS });
             if (r.command === null) {
               // only missing required parameters may block a default command
               expect(r.errors.every((e) => /is required/.test(e.message)), `${t.id} ${v.path} ${ctx.id}: ${JSON.stringify(r.errors)}`).toBe(true);
@@ -136,4 +136,22 @@ describe('commands for real scripts', () => {
       }
     }
   });
+
+  it('offers and defaults the dry-run switch only where it is verified', () => {
+    const t = tool('D1');
+    const v = t.variants[0];
+    const unverified = { ...v, dryRun: { Windows: { flag: '-WhatIf', verified: false, evidence: 'final-summary.md: "not run"' } } };
+    const t2 = { ...t, variants: [unverified] };
+    expect(initialValues(t2, unverified, 'Windows')).toEqual({});
+    const r = buildCommand({ tool: t2, variant: unverified, platform: 'Windows', context: 'powershell-file', values: { WhatIf: true }, settings: DEFAULT_SETTINGS });
+    expect(r.command).toBeNull();
+    expect(r.errors[0].message).toMatch(/-WhatIf is not verified on Windows/);
+    const plain = buildCommand({ tool: t2, variant: unverified, platform: 'Windows', context: 'powershell-file', values: {}, settings: DEFAULT_SETTINGS });
+    expect(plain.notes.join(' ')).toMatch(/No verified dry-run on Windows: this command makes changes/);
+    // in the real catalog every change script's dry-run is backed by a passing record
+    for (const x of catalog.tools.filter((y) => y.changesSystem)) {
+      for (const xv of x.variants) for (const p of xv.platforms) expect(xv.dryRun[p]?.verified, `${x.id} ${p}`).toBe(true);
+    }
+  });
 });
+

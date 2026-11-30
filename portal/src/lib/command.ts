@@ -8,7 +8,7 @@
 //   parameters the script splits on commas itself (detected in the script), one value otherwise.
 // - Nothing is ever executed. The output is text for the technician to copy.
 
-import type { Platform, ScriptParameter, ScriptVariant, Tool } from '../types/catalog';
+import type { DryRun, Platform, ScriptParameter, ScriptVariant, Tool } from '../types/catalog';
 import { normalizeName } from './names';
 
 export type ContextId = 'powershell-file' | 'powershell-session' | 'rmm-windows' | 'pwsh' | 'bash' | 'rmm-unix' | 'paste-windows' | 'paste-unix';
@@ -165,6 +165,16 @@ export function parametersFor(variant: ScriptVariant, parameterSet?: string): Sc
   return list;
 }
 
+/** Dry-run support of this script on this platform (absent: the script has no dry-run switch). */
+export function dryRunOf(variant: ScriptVariant, platform: Platform): DryRun | undefined {
+  return variant.dryRun?.[platform];
+}
+
+/** True for the -WhatIf / --what-if parameter. */
+export function isDryRunParam(p: ScriptParameter) {
+  return normalizeName(p.name) === 'whatif';
+}
+
 export function isRequired(p: ScriptParameter, parameterSet?: string) {
   return p.mandatory || (!!parameterSet && p.mandatoryIn.includes(parameterSet));
 }
@@ -272,6 +282,14 @@ export function buildCommand(input: BuildInput): BuildResult {
       if (required) errors.push({ param: p.name, message: `${p.flag} is required.` });
       continue;
     }
+    // a dry-run switch is only passed where it is verified on this platform
+    if (isDryRunParam(p)) {
+      const dr = dryRunOf(variant, input.platform);
+      if (!dr?.verified) {
+        errors.push({ param: p.name, message: `${p.flag} is not verified on ${input.platform}, so it is not offered. ${dr?.evidence ?? 'No validation record.'}` });
+        continue;
+      }
+    }
     // requirements and exclusions
     for (const r of p.requires ?? []) {
       if (r === 'rmm') {
@@ -346,13 +364,15 @@ export function buildCommand(input: BuildInput): BuildResult {
   }
 
   // change scripts
-  const whatIf = params.find((p) => ['whatif'].includes(normalizeName(p.name)));
+  const dryRun = dryRunOf(variant, input.platform);
+  const whatIf = dryRun?.verified ? params.find(isDryRunParam) : undefined;
   const whatIfOn = !!whatIf && vals[whatIf.name] === true;
   if (tool.changesSystem) {
-    if (whatIfOn) notes.push('Plan only: with -WhatIf / --what-if nothing is changed and no administrator rights are needed.');
+    if (whatIfOn) notes.push(`Plan only: with ${whatIf!.flag} nothing is changed and no administrator rights are needed (verified: ${dryRun!.evidence}).`);
     else {
       warnings.push(`${tool.displayName} CHANGES this computer (risk: ${tool.riskLevel}). It shows the plan and asks you to type YES before changing anything.`);
       if (whatIf) notes.push(`Run with ${whatIf.flag} first to see the plan.`);
+      else notes.push(`No verified dry-run on ${input.platform}: this command makes changes.`);
     }
     const force = params.find((p) => normalizeName(p.name) === 'force');
     if (force && vals[force.name] === true) warnings.push(`${force.flag} skips the YES confirmation.`);
@@ -432,11 +452,13 @@ function firstSentence(text: string): string {
   return (m ? m[1] : text).trim();
 }
 
-/** Initial values: every switch off, documented static defaults are left to the script. */
-export function initialValues(tool: Tool, variant: ScriptVariant): Values {
+/**
+ * Initial values: every switch off, documented static defaults are left to the script. Change
+ * scripts start in plan-only mode, but only where the dry-run switch is verified on the platform.
+ */
+export function initialValues(tool: Tool, variant: ScriptVariant, platform: Platform): Values {
   const v: Values = {};
-  const whatIf = parametersFor(variant).find((p) => normalizeName(p.name) === 'whatif');
-  // Change scripts start in plan-only mode.
-  if (tool.changesSystem && whatIf) v[whatIf.name] = true;
+  const whatIf = parametersFor(variant).find(isDryRunParam);
+  if (tool.changesSystem && whatIf && dryRunOf(variant, platform)?.verified) v[whatIf.name] = true;
   return v;
 }

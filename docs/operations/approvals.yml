@@ -1,0 +1,46 @@
+# Operational approvals: which exact script versions may be used in customer environments.
+#
+# This file is the only source of operational approval. It is separate from functional
+# validation (docs/toolkit-review/final-summary.md) and release membership (git tags):
+# a script can be tested and released and still not be approved here.
+#
+# Rules (checked by the Automation Hub build against approvals.schema.json and
+# portal/scripts/approvals.ts; the build fails on any violation):
+# - An approval covers ONE script version, bound to the SHA-256 of that file. When the script
+#   changes, the approval no longer applies and the portal shows "approval needed".
+# - It covers one platform and the listed execution contexts only:
+#     interactive-user    a technician's session as the signed-in standard user
+#     interactive-admin   a technician's elevated session (Run as administrator / sudo)
+#     system              SYSTEM or root, non-interactive (e.g. psexec -s)
+#     rmm:<id>            a shell step of that RMM platform (ids: rmmPlatforms in
+#                         portal/catalog/supplement.yml)
+# - state: pilot        approved for the limited internal pilot only
+#          production   approved for production customer use; requires organizationalApproval
+#          revoked      withdrawn; requires revocation. A revoked entry overrides any pilot or
+#                       production entry for the same version, platform and context.
+# - approvedBy must be one of the maintainers below.
+#
+# Example (not an approval; keep entries in this shape):
+#
+#   - tool: B1
+#     script: endpoint-systems/diagnostics/system-info/Get-ClientHealthSnapshot.ps1
+#     version: 1.2.3
+#     sha256: <SHA-256 of that file, as shown on the tool page>
+#     platform: Windows
+#     contexts: [interactive-admin, rmm:rmm-c]
+#     state: production
+#     approvedBy: <maintainer id>
+#     approvedOn: 2026-12-01
+#     organizationalApproval:
+#       reference: <change or approval record>
+#       approvedBy: <name or role>
+#       date: 2026-12-01
+#     conditions: Passive mode only.
+
+schemaVersion: 1
+
+# Designated repository maintainers (GitHub login and name). None designated yet.
+maintainers: []
+
+# No script is approved yet. Every tool is shown as "Not approved for production".
+approvals: []

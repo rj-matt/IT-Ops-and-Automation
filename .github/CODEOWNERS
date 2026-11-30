@@ -1,0 +1,17 @@
+# Code owners: GitHub requests their review on pull requests that touch these paths.
+#
+# Interim: the repository owner until maintainers are designated (docs/operations/README.md).
+# Enforcement ("require review from code owners" in branch protection or a ruleset) depends on
+# the GitHub plan. On GitHub Free it is available for public repositories only; for a private
+# repository it needs a paid plan, which this project does not buy (decision register A10).
+
+*                               @rj-matt
+
+# Operational approval and the files that decide what the portal offers
+/docs/operations/               @rj-matt
+/portal/catalog/supplement.yml  @rj-matt
+/portal/scripts/                @rj-matt
+
+# CI, release and signing
+/.github/                       @rj-matt
+/tools/                         @rj-matt

@@ -52,7 +52,21 @@ describe('routing and pages', () => {
 
   it('change tools carry a warning', () => {
     at('#/tools/D2');
-    expect(screen.getByRole('note')).toHaveTextContent(/changes the computer/i);
+    expect(screen.getAllByRole('note').some((n) => /changes the computer/i.test(n.textContent ?? ''))).toBe(true);
+  });
+
+  it('shows approval separately and never as production-ready without an approval', () => {
+    at('#/tools/B1');
+    expect(screen.getAllByRole('note').some((n) => /Not approved for production customer environments/.test(n.textContent ?? ''))).toBe(true);
+    expect(screen.getAllByText('Not approved for production').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Production approved')).toBeNull();
+    expect(screen.getByText(/Status on/)).toBeInTheDocument();
+  });
+
+  it('the builder states the approval for its execution context', async () => {
+    at('#/builder/B1?platform=Windows');
+    await screen.findByLabelText('Generated command');
+    expect(screen.getByLabelText('Operational approval')).toHaveTextContent(/Interactive, administrator: not approved/);
   });
 
   it('Command Builder renders a live command and updates it', async () => {

@@ -1,5 +1,6 @@
-import { ShieldCheck, ShieldAlert, Wrench, Lock, KeyRound, User, Cloud, CircleDashed, CircleCheck, CircleX, CircleSlash, FlaskConical } from 'lucide-react';
-import type { Elevation, Platform, RiskLevel, ValidationCell, ValidationLevel, ValidationOutcome } from '../types/catalog';
+import { ShieldCheck, ShieldAlert, Wrench, Lock, KeyRound, User, Cloud, CircleDashed, CircleCheck, CircleX, CircleSlash, FlaskConical, BadgeCheck, Ban } from 'lucide-react';
+import type { ApprovalState, Elevation, Platform, RiskLevel, ValidationCell, ValidationLevel, ValidationOutcome } from '../types/catalog';
+import { STATE_LABEL, STATE_TEXT } from '../lib/approval';
 import { Badge } from './ui/badge';
 import { Tooltip } from './ui/tooltip';
 import { cn } from '../lib/utils';
@@ -81,6 +82,24 @@ export function ValidationBadge({ cell, detailed = false }: { cell?: ValidationC
   return (
     <Tooltip content={<span><span className="block">{VALIDATION[cell.level].text}</span><span className="mt-1 block font-mono text-[11px] text-fg-2">final-summary.md: {cell.text}</span></span>}>
       <Badge tone={o.tone} tabIndex={0}><Icon />{o.label}{how && (detailed || cell.outcome !== 'skipped') ? <span className="font-normal opacity-80">· {how}</span> : null}</Badge>
+    </Tooltip>
+  );
+}
+
+const APPROVAL: Record<ApprovalState | 'none', { tone: 'pass' | 'info' | 'fail' | 'neutral'; icon: typeof ShieldCheck; short: string }> = {
+  production: { tone: 'pass', icon: BadgeCheck, short: 'Production' },
+  pilot: { tone: 'info', icon: FlaskConical, short: 'Pilot only' },
+  revoked: { tone: 'fail', icon: Ban, short: 'Revoked' },
+  none: { tone: 'neutral', icon: CircleDashed, short: 'Not approved' },
+};
+
+/** Operational approval (docs/operations/approvals.yml). Separate from validation and releases. */
+export function ApprovalBadge({ state, compact = false, detail }: { state: ApprovalState | 'none'; compact?: boolean; detail?: string }) {
+  const a = APPROVAL[state];
+  const Icon = a.icon;
+  return (
+    <Tooltip content={<span><span className="block">{STATE_TEXT[state]}</span>{detail ? <span className="mt-1 block text-[11.5px] text-fg-2">{detail}</span> : null}<span className="mt-1 block font-mono text-[11px] text-fg-2">docs/operations/approvals.yml</span></span>}>
+      <Badge tone={a.tone} tabIndex={0}><Icon />{compact ? a.short : STATE_LABEL[state]}</Badge>
     </Tooltip>
   );
 }

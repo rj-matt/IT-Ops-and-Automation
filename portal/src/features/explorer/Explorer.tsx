@@ -8,12 +8,13 @@ import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { VALIDATION } from '../../components/badges';
 import { createToolSearch } from '../../lib/search';
+import { STATE_LABEL } from '../../lib/approval';
 import { EMPTY_FILTERS, activeFilterCount, filtersFromParams, filtersToParams, matchesFilters, type ToolFilters } from '../../lib/filters';
 import type { Elevation, Platform, RiskLevel, Tool, ValidationLevel } from '../../types/catalog';
 import { cn, plural } from '../../lib/utils';
 import { NotFound } from '../NotFound';
 
-type ListKey = 'domain' | 'fn' | 'platform' | 'language' | 'risk' | 'elevation' | 'validation';
+type ListKey = 'domain' | 'fn' | 'platform' | 'language' | 'risk' | 'elevation' | 'validation' | 'approval';
 type BoolKey = 'rmm' | 'whatIf' | 'network';
 
 function Facet({ title, options, selected, onToggle }: {
@@ -112,6 +113,7 @@ export function Explorer() {
                 ['none', 'No admin needed'], ['recommended', 'Admin optional'], ['required', 'Admin required'], ['cloud-role', 'Microsoft 365 role'], ['user', 'Signed-in user'],
               ] as [Elevation, string][]).map(([value, label]) => ({ value, label })))} selected={filters.elevation} onToggle={(v) => toggle('elevation', v)} />
               <Facet title="Validation" options={facet('validation', (['run', 'ci', 'mocked', 'stubbed', 'not-run'] as ValidationLevel[]).map((l) => ({ value: l, label: VALIDATION[l].label })))} selected={filters.validation} onToggle={(v) => toggle('validation', v)} />
+              <Facet title="Approval" options={facet('approval', (['production', 'pilot', 'none', 'revoked'] as const).map((st) => ({ value: st, label: STATE_LABEL[st] })))} selected={filters.approval} onToggle={(v) => toggle('approval', v)} />
               <Facet title="Language" options={facet('language', [{ value: 'powershell', label: 'PowerShell' }, { value: 'bash', label: 'Bash' }])} selected={filters.language} onToggle={(v) => toggle('language', v)} />
               <div className="py-4">
                 <div className="ah-label mb-1.5">Execution</div>
@@ -133,7 +135,7 @@ export function Explorer() {
             </div>
             <div className="mt-4 flex items-center justify-between border-b border-line-strong pb-2 font-mono text-[11px] text-fg-3" aria-live="polite">
               <span>{plural(results.length, 'tool')}{q.trim() ? ' · by relevance' : ''}</span>
-              <span className="max-lg:hidden">function · platforms · risk</span>
+              <span className="max-lg:hidden">function · platforms · risk · approval</span>
             </div>
             {results.length === 0 ? (
               <div className="mt-6"><EmptyState title="No tool matches">Try fewer filters, or other words for the task.</EmptyState></div>

@@ -4,6 +4,8 @@ import type { DeliveryMethod, DeliveryStatus, Platform, ScriptVariant, Tool } fr
 import { Badge } from '../../components/ui/badge';
 import { buttonVariants } from '../../components/ui/button';
 import { formatBytes } from '../../lib/utils';
+import { useLoadedCatalog } from '../../app/catalog';
+import { platformState } from '../../lib/approval';
 
 const LABEL: Record<DeliveryMethod['id'], string> = {
   command: 'Generate execution command',
@@ -36,8 +38,16 @@ export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant
   const pkg = variant.packages[platform];
   const base = import.meta.env.BASE_URL;
   const canPaste = methods.some((m) => m.id === 'paste' && (m.status === 'supported' || m.status === 'conditional'));
+  const c = useLoadedCatalog();
+  const approved = platformState(tool, platform) === 'production';
+  const rmmMethod = methods.find((m) => m.id === 'rmm');
   return (
     <div>
+      {!approved && (
+        <p className="mb-4 text-[12.5px] text-fg-2">
+          Downloads and commands are available for evaluation and the internal pilot. This version is <span className="font-medium text-fg">not approved for production customer environments</span> on {platform}.
+        </p>
+      )}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Link to={`/builder/${tool.id}?platform=${platform}`} className={buttonVariants({ variant: 'primary' })}><SquareTerminal />{canPaste ? 'Build command or paste block' : 'Build command'}</Link>
         {pkg && <a href={`${base}${pkg.path}`} download className={buttonVariants({ variant: 'secondary' })}><PackageOpen />Package <span className="font-mono text-[11px] text-fg-3">{formatBytes(pkg.bytes)}</span></a>}
@@ -58,6 +68,15 @@ export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant
           </div>
         ))}
       </div>
+      {rmmMethod && rmmMethod.status !== 'not-applicable' && rmmMethod.status !== 'unsupported' && c.rmmPlatforms.length > 0 && (
+        <div className="mt-4 text-[12.5px] text-fg-3">
+          <span className="ah-label mr-2">RMM platforms</span>
+          {c.rmmPlatforms.map((r) => {
+            const f = r.findings.filter((x) => x.tool === tool.id && x.platform === platform);
+            return <span key={r.id} className="mr-3">{r.name}: {f.length ? f.map((x) => `${x.result} (${x.testedOn})`).join(', ') : 'not acceptance-tested'}{r.status === 'unconfirmed' ? ' · use not confirmed' : ''}</span>;
+          })}
+        </div>
+      )}
       {pkg && (
         <p className="mt-4 text-[12.5px] text-fg-3">
           Package <span className="font-mono">{pkg.path.split('/').pop()}</span>: {pkg.files.join(', ')}. <span className="font-mono">sha256 {pkg.sha256.slice(0, 16)}…</span>

@@ -107,8 +107,58 @@ export interface ScriptVariant {
   delivery: Partial<Record<Platform, DeliveryMethod[]>>;
   /** per-tool package for each platform (zip under the site), with its SHA-256 */
   packages: Partial<Record<Platform, { path: string; sha256: string; bytes: number; files: string[] }>>;
-  /** release tags that contain this script (release approval, separate from validation) */
+  /** release tags that contain this script (release membership, separate from validation) */
   releases: ReleaseMembership[];
+  /** dry-run support per platform; absent when the script has no dry-run switch */
+  dryRun: Partial<Record<Platform, DryRun>>;
+}
+
+/** Dry-run (-WhatIf / --what-if) support of one script on one platform, and its evidence. */
+export interface DryRun {
+  flag: string;
+  /** true only when the validation record shows a passing run with the dry-run flag */
+  verified: boolean;
+  evidence: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Operational approval (docs/operations/approvals.yml): separate from validation and releases.
+
+export type ApprovalState = 'pilot' | 'production' | 'revoked';
+/** interactive-user | interactive-admin | system | rmm:<rmm platform id> */
+export type ApprovalContext = string;
+
+export interface ApprovalGrant {
+  platform: Platform;
+  context: ApprovalContext;
+  state: ApprovalState;
+  version: string;
+  sha256: string;
+  script: string;
+  approvedBy: string;
+  approvedOn: string;
+  organizationalApproval?: { reference: string; approvedBy: string; date: string };
+  conditions?: string;
+  revocation?: { date: string; by: string; reason: string };
+}
+
+export interface ToolApproval {
+  /** production > pilot > revoked > none, over the grants that apply to the current scripts */
+  summary: ApprovalState | 'none';
+  /** grants that apply to the current script version and digest (after revocations) */
+  grants: ApprovalGrant[];
+  /** approvals recorded for other versions or digests: they do not apply */
+  outdated: { platform: Platform; version: string; state: ApprovalState; reason: string }[];
+}
+
+export interface RmmPlatform {
+  id: string;
+  name: string;
+  /** unconfirmed until the organization confirms it is in use (and its version) */
+  status: 'unconfirmed' | 'confirmed' | 'retired';
+  version?: string | null;
+  /** recorded acceptance-test findings only; empty until tests are run */
+  findings: { tool: string; platform: Platform; result: 'passed' | 'failed' | 'limited'; note: string; testedOn: string }[];
 }
 
 export interface ValidationCell {
@@ -149,6 +199,8 @@ export interface Tool {
   /** where it is meant to run: on the computer being supported, or the technician's own */
   runOn: 'endpoint' | 'technician' | 'either';
   constraints: ToolConstraint[];
+  /** operational approval for customer environments (docs/operations/approvals.yml) */
+  approval: ToolApproval;
   tags: string[];
   lastModified?: string;
   /** fields the repository does not document for this tool */
@@ -218,6 +270,9 @@ export interface Catalog {
   handTests: { title: string; anchor: string }[];
   validationSource: { file: string; updated?: string };
   warnings: CatalogWarning[];
+  approvalsSource: { file: string; maintainers: number; entries: number };
+  /** RMM platforms the acceptance tests cover; findings are recorded results only */
+  rmmPlatforms: RmmPlatform[];
   /** superseded scripts kept in _archive/ (never published or offered) */
   archived: { file: string; archived: string; reason: string; replacedBy: string }[];
 }
