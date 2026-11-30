@@ -68,7 +68,7 @@ function Exit-Publish {
 }
 
 function Invoke-Git {
-    <# git in the repository; returns output lines, or $null on failure. #>
+    <# git in the repository; returns output lines (possibly none), or $null on failure. Test with $null -eq. #>
     param([string[]]$Arguments, [string]$In = $root)
     $ErrorActionPreference = 'Continue'
     $out = & git -C $In @Arguments 2>$null
@@ -122,7 +122,7 @@ $commit = [string]$commit[0]
 
 $Destination = [System.IO.Path]::GetFullPath($Destination)
 if (Test-Path -LiteralPath $Destination) {
-    if (Invoke-Git @('rev-parse', '--is-inside-work-tree') $Destination) {
+    if ((Invoke-Git @('rev-parse', '--is-inside-work-tree') $Destination) -contains 'true') {
         Exit-Publish ('{0} is inside a Git working copy. Publish to a folder next to it, not inside it: generated releases must not mix with source.' -f $Destination)
     }
 }
@@ -134,7 +134,7 @@ try {
     }
     else {
         $work = Join-Path ([System.IO.Path]::GetTempPath()) ('ah-publish-{0}' -f [guid]::NewGuid().ToString('N').Substring(0, 8))
-        if (-not (Invoke-Git @('worktree', 'add', '--detach', $work, $commit))) { Exit-Publish 'could not create a temporary worktree' }
+        if ($null -eq (Invoke-Git @('worktree', 'add', '--detach', $work, $commit))) { Exit-Publish 'could not create a temporary worktree' }
         Push-Location (Join-Path $work 'portal')
         try {
             & npm ci --no-audit --no-fund
@@ -281,6 +281,6 @@ For offline use, right-click this folder > "Always keep on this device".
     Write-Host ('Published release {0} (previous: {1}). Unsigned: no release authenticity is claimed.' -f $id, $(if ($previous) { $previous } else { 'none' }))
 }
 finally {
-    if ($work) { $null = Invoke-Git @('worktree', 'remove', '--force', $work) }
+    if ($work) { $null = Invoke-Git @('worktree', 'remove', '--force', $work); $null = Invoke-Git @('worktree', 'prune') }
 }
 exit 0
