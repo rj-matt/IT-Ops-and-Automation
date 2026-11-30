@@ -1,0 +1,12 @@
+{
+  "SchemaVersion": "1.0",
+  "CheckId": "A2",
+  "Host": "WS-CONTOSO-030",
+  "Findings": [
+    {
+      "Check": "Devices found",
+      "Status": "INFO",
+      "Detail": "12 devices"
+    }
+  ]
+}

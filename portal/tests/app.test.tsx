@@ -26,8 +26,8 @@ describe('routing and pages', () => {
     at('#/');
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0];
     const links = within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+$/, '').trim());
-    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder']));
-    expect(within(nav).queryByText(/Results Analyzer|Favorites|History|Documentation|Changelog/)).toBeNull();
+    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder', 'Results Analyzer']));
+    expect(within(nav).queryByText(/Favorites|History|Documentation|Changelog/)).toBeNull();
   });
 
   it('Tool Library lists all tools and filters by search', async () => {
@@ -102,4 +102,20 @@ describe('routing and pages', () => {
     at('#/tools/NOPE');
     expect(screen.getByText(/No tool with the ID "NOPE"/)).toBeInTheDocument();
   });
+
+  it('Results Analyzer: synthetic samples load, are labelled, and hostile text stays text', async () => {
+    const { container } = at('#/analyzer');
+    expect(screen.getByText(/Files stay in this browser tab/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Load synthetic samples/ }));
+    expect(screen.getByText(/Synthetic samples: invented data/)).toBeInTheDocument();
+    expect(screen.getAllByText('Invalid').length).toBeGreaterThan(0);
+    expect(screen.getByText('Legacy 1.0')).toBeInTheDocument();
+    expect(screen.getAllByText('Unreadable')).toHaveLength(2);
+    expect(screen.getAllByText(/Pending restart/).length).toBeGreaterThan(0);
+    // the hostile sample's markup is shown as text, never turned into elements
+    expect(screen.getAllByText("<script>alert('x')</script>").length).toBeGreaterThan(0);
+    expect(container.querySelector('main script, main img, main iframe')).toBeNull();
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
 });
+

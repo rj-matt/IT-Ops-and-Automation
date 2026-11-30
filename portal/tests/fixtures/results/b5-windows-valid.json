@@ -1,0 +1,118 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "B5",
+  "ScriptName": "Get-DiskSpaceReport",
+  "Version": "1.2.0",
+  "Platform": "Windows",
+  "OSVersion": "Windows 11 Pro 23H2 (22631)",
+  "Shell": "Windows PowerShell 5.1",
+  "Host": "WS-CONTOSO-014",
+  "User": "CONTOSO\\techuser",
+  "IsAdmin": true,
+  "RiskLevel": "Read-Only",
+  "Parameters": {
+    "ScanSeconds": "60",
+    "Top": "10"
+  },
+  "Timestamp": "2026-11-24T09:14:02-08:00",
+  "EndTime": "2026-11-24T09:15:01-08:00",
+  "Summary": {
+    "PASS": 2,
+    "WARN": 1,
+    "FAIL": 0,
+    "INFO": 2,
+    "SKIPPED": 0,
+    "ERROR": 0
+  },
+  "Findings": [
+    {
+      "Id": "B5.Volumes.Disk-space",
+      "Category": "Volumes",
+      "Check": "Disk space C:",
+      "Status": "WARN",
+      "Severity": "Medium",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "C: 18.4 GB free of 237.9 GB (8 % free).",
+      "Recommendation": "Free space before it runs out; Windows updates need 15-25 GB free.",
+      "Evidence": {
+        "Volume": "C:",
+        "SizeGB": 237,
+        "FreeGB": 18,
+        "PercentFree": 8
+      }
+    },
+    {
+      "Id": "B5.Volumes.Disk-space-D",
+      "Category": "Volumes",
+      "Check": "Disk space D:",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "D: 412.0 GB free of 931.5 GB (44 % free).",
+      "Recommendation": "",
+      "Evidence": {
+        "Volume": "D:",
+        "SizeGB": 931,
+        "FreeGB": 412,
+        "PercentFree": 44
+      }
+    },
+    {
+      "Id": "B5.Folders.Users-covered",
+      "Category": "Folders",
+      "Check": "Users covered",
+      "Status": "INFO",
+      "Severity": "Info",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "Scanned 3 user profiles.",
+      "Recommendation": "",
+      "Evidence": null
+    },
+    {
+      "Id": "B5.Health.Disk-health",
+      "Category": "Health",
+      "Check": "Disk health",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "Every disk reports Healthy.",
+      "Recommendation": "",
+      "Evidence": null
+    },
+    {
+      "Id": "B5.Cleanup.Reclaimable",
+      "Category": "Cleanup",
+      "Check": "Reclaimable space",
+      "Status": "INFO",
+      "Severity": "Info",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "About 9.6 GB could be reclaimed (temporary files, Windows Update cleanup).",
+      "Recommendation": "Run Disk Cleanup as administrator.",
+      "Evidence": null
+    }
+  ],
+  "Data": {
+    "Volumes": [
+      {
+        "Volume": "C:",
+        "SizeGB": 237,
+        "FreeGB": 18
+      },
+      {
+        "Volume": "D:",
+        "SizeGB": 931,
+        "FreeGB": 412
+      }
+    ],
+    "LargestFolders": [
+      {
+        "Path": "C:\\Users\\techuser\\Downloads",
+        "SizeGB": 21.3
+      },
+      {
+        "Path": "C:\\Windows\\SoftwareDistribution",
+        "SizeGB": 6.1
+      }
+    ]
+  }
+}

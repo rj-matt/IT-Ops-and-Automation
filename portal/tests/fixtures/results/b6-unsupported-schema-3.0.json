@@ -1,0 +1,26 @@
+{
+  "SchemaVersion": "3.0",
+  "CheckId": "B6",
+  "ScriptName": "Get-PerformanceSnapshot",
+  "Version": "1.0.0",
+  "Platform": "Linux",
+  "OSVersion": "Ubuntu 24.04 LTS",
+  "Shell": "bash 5.2.21",
+  "Host": "SRV-CONTOSO-03",
+  "User": "techuser",
+  "IsAdmin": false,
+  "RiskLevel": "Read-Only",
+  "Parameters": {},
+  "Timestamp": "2026-11-24T09:14:02-08:00",
+  "EndTime": "2026-11-24T09:15:01-08:00",
+  "Summary": {
+    "PASS": 0,
+    "WARN": 0,
+    "FAIL": 0,
+    "INFO": 0,
+    "SKIPPED": 0,
+    "ERROR": 0
+  },
+  "Findings": [],
+  "Data": {}
+}

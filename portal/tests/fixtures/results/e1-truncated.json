@@ -1,0 +1,17 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "E1",
+  "ScriptName": "get-local-admin-report",
+  "Version": "1.1.0",
+  "Platform": "Linux",
+  "OSVersion": "Ubuntu 24.04 LTS",
+  "Shell": "bash 5.2.21",
+  "Host": "SRV-CONTOSO-03",
+  "User": "techuser",
+  "IsAdmin": true,
+  "RiskLevel": "Read-Only",
+  "Parameters": {},
+  "Timestamp": "2026-11-24T09:14:02-08:00",
+  "EndTime": "2026-11-24T09:15:01-08:00",
+  "Summary": {
+    
