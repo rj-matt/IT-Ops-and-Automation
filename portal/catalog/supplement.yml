@@ -396,5 +396,5 @@ delivery:
       status: pending
       note: "Generated block not yet run under macOS /bin/bash 3.2 (hand test D-2 in docs/portal/delivery.md)."
     Linux:
-      status: verified
-      note: "Verified on every portal build by tests/delivery.test.ts: each block is run under bash with --help and the written files are compared with the originals."
+      status: pending
+      note: "Automated tests only (tests/delivery.test.ts runs each block under bash in a container). Held until the block hardening and the technician acceptance checklist pass on a real Linux endpoint (docs/portal/decision-register.md, B3)."
