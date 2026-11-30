@@ -4,6 +4,7 @@
 //   docs/toolkit-review/final-summary.md        (validation status, hand tests)
 //   git history                                 (last change per script, recent changes, tags)
 //   portal/catalog/supplement.yml               (display names, symptoms, traffic, limits)
+//   docs/operations/approvals.yml               (operational approval, schema-checked)
 // and copies every active script (byte for byte) and the data files it reads into public/files/.
 //
 // Runs no toolkit script. Errors (exit 1) stop the build; warnings are printed and shipped in the
@@ -17,8 +18,10 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { zipSync, type Zippable } from 'fflate';
 import { codeFacts, computeDelivery, staleQuotes, type DeliverySupplement } from './delivery';
+import { checkApprovals, parseApprovals, resolveApproval, type ApprovalsFile } from './approvals';
+import { dryRunFlag, dryRunFor } from './dryrun';
 import type {
-  Catalog, CatalogWarning, CommitInfo, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, Runbook,
+  Catalog, CatalogWarning, CommitInfo, DryRun, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, RmmPlatform, Runbook,
   ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel, ValidationOutcome,
 } from '../src/types/catalog';
 import { normalizeName } from '../src/lib/names';
@@ -59,6 +62,7 @@ interface Supplement {
   builder: { tool: string; param: string; contexts: string[]; restriction: string; reason: string }[];
   symptoms: Symptom[];
   delivery?: DeliverySupplement;
+  rmmPlatforms?: RmmPlatform[];
 }
 
 function readText(rel: string): string {
@@ -433,6 +437,7 @@ function main() {
         delivery: {},
         packages: {},
         releases: releasesFor(s.path),
+        dryRun: {},
       };
     });
 
@@ -463,6 +468,16 @@ function main() {
     const platforms = order.filter((p) => variants.some((v) => v.platforms.includes(p)));
     const validationFor: Partial<Record<Platform, ValidationCell>> = {};
     for (const p of platforms) if (val?.[p]) validationFor[p] = val[p];
+
+    // dry-run support: offered only where the validation record shows a passing run with the flag
+    for (const v of variants) {
+      const raw = scripts.find((x) => x.path === v.path)!;
+      const flag = dryRunFlag(v.language, raw.supportsShouldProcess, v.parameters.map((p) => p.name));
+      if (!flag) continue;
+      const dr: Partial<Record<Platform, DryRun>> = {};
+      for (const p of v.platforms) dr[p] = dryRunFor(flag, val?.[p], 'docs/toolkit-review/final-summary.md');
+      v.dryRun = dr;
+    }
 
     const constraints: ToolConstraint[] = supplement.constraints
       .filter((c) => c.tool === id)
@@ -514,6 +529,7 @@ function main() {
       networkTraffic: supplement.networkTraffic[id] ?? [],
       runOn: supplement.delivery?.technicianComputer?.tools.includes(id) ? 'technician' : id === 'A9' ? 'either' : 'endpoint',
       constraints,
+      approval: { summary: 'none', grants: [], outdated: [] },
       tags: [...tags],
       lastModified,
       missing,
@@ -571,6 +587,28 @@ function main() {
       }
     }
   }
+
+  // RMM platforms (metadata only) and operational approvals
+  const rmmPlatforms: RmmPlatform[] = (supplement.rmmPlatforms ?? []).map((r) => ({ ...r, version: r.version ?? null, findings: r.findings ?? [] }));
+  const rmmIds = rmmPlatforms.map((r) => r.id);
+  if (new Set(rmmIds).size !== rmmIds.length) errors.push('supplement.yml rmmPlatforms: duplicate id');
+  rmmPlatforms.forEach((r) => r.findings.forEach((f) => checkRef(f.tool, `rmmPlatforms.${r.id}.findings`)));
+  const approvalsRel = 'docs/operations/approvals.yml';
+  let approvalsFile: ApprovalsFile = { schemaVersion: 1, maintainers: [], approvals: [] };
+  if (!existsSync(join(repoRoot, approvalsRel))) errors.push(`${approvalsRel} is missing (every tool would be unapproved; create it, even empty)`);
+  else {
+    const schema = JSON.parse(readText('docs/operations/approvals.schema.json'));
+    const parsed = parseApprovals(parseYaml(readText(approvalsRel)), schema);
+    errors.push(...parsed.errors);
+    if (parsed.file) {
+      approvalsFile = parsed.file;
+      const today = new Date().toISOString().slice(0, 10);
+      const checked = checkApprovals(approvalsFile, tools, rmmIds, today);
+      errors.push(...checked.errors);
+      checked.warnings.forEach((w) => warn(approvalsRel, w));
+    }
+  }
+  for (const t of tools) t.approval = resolveApproval(approvalsFile, t);
 
   // archived (superseded) scripts, from _archive/README.md: listed, never published
   const archiveReadme = existsSync(join(repoRoot, '_archive/README.md')) ? readText('_archive/README.md') : '';
@@ -657,6 +695,8 @@ function main() {
     releaseNote: releaseSection,
     handTests: validation.handTests,
     validationSource: { file: 'docs/toolkit-review/final-summary.md', updated: validation.updated },
+    approvalsSource: { file: approvalsRel, maintainers: approvalsFile.maintainers.length, entries: approvalsFile.approvals.length },
+    rmmPlatforms,
     warnings,
     archived,
   };
@@ -686,6 +726,7 @@ export function validateCatalog(c: Catalog): string[] {
     for (const v of t.variants) {
       if (!/^[0-9a-f]{64}$/.test(v.sha256)) out.push(`${v.path}: no SHA-256`);
       if (/^(_archive|tests|docs|tools|portal)\//.test(v.path)) out.push(`${v.path}: excluded folder`);
+      for (const [p, d] of Object.entries(v.dryRun ?? {})) if (d && !v.platforms.includes(p as Platform)) out.push(`${v.path}: dry-run record for ${p}, which it does not run on`);
       for (const p of v.platforms) {
         if (!v.delivery?.[p]?.length) out.push(`${v.path}: no delivery methods for ${p}`);
         if (!v.packages?.[p]) out.push(`${v.path}: no package for ${p}`);
@@ -696,6 +737,14 @@ export function validateCatalog(c: Catalog): string[] {
         names.add(p.name);
         if (p.range && p.range.min > p.range.max) out.push(`${v.path}: ${p.flag} range min > max`);
       }
+    }
+  }
+  for (const t of c.tools) {
+    if (!t.approval) { out.push(`${t.id}: no approval record`); continue; }
+    for (const g of t.approval.grants) {
+      const v = t.variants.find((x) => x.platforms.includes(g.platform));
+      if (!v || v.sha256 !== g.sha256 || v.version !== g.version) out.push(`${t.id}: an approval is applied to a script it does not name`);
+      if (g.state === 'production' && !g.organizationalApproval) out.push(`${t.id}: production approval without organizational approval`);
     }
   }
   for (const id of c.quickAccess) if (!ids.has(id)) out.push(`quickAccess: unknown ${id}`);

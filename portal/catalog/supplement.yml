@@ -13,6 +13,8 @@
 #                   the default run sends it.
 #   constraints     Rules documented in prose that the code does not declare.
 #   builder         Command-builder limits for invocation forms not verified by hand.
+#   rmmPlatforms    RMM products the acceptance tests cover. Not confirmed as in use until the
+#                   organization says so; findings hold recorded test results only.
 #   symptoms        Troubleshooting scenarios -> ordered tools. NEW guidance written for the
 #                   portal from the scripts' Purpose / Use Case fields; each stays
 #                   "reviewed: false" (shown as Draft) until the owner has reviewed it.
@@ -142,6 +144,26 @@ builder:
     contexts: [powershell-file, rmm-windows]
     restriction: single-value
     reason: "A list of services through powershell.exe -File has not been verified. Choose one service, or All."
+
+# RMM platforms for acceptance testing (docs/portal/acceptance-checklist.md). The architecture is
+# RMM-agnostic: these ids are used by approvals (contexts rmm:<id>) and by recorded findings.
+# No direct RMM API integration. findings: [] until a test is run and recorded.
+rmmPlatforms:
+  - id: rmm-a
+    name: RMM platform A
+    status: unconfirmed
+    version: null
+    findings: []
+  - id: rmm-b
+    name: RMM platform B
+    status: unconfirmed
+    version: null
+    findings: []
+  - id: rmm-c
+    name: RMM platform C
+    status: unconfirmed
+    version: null
+    findings: []
 
 symptoms:
   - id: email-not-received

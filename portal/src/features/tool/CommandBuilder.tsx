@@ -3,7 +3,7 @@ import { AlertTriangle, Ban, Info, Plus, ShieldAlert, Terminal, X } from 'lucide
 import type { Platform, ScriptParameter, ScriptVariant, Tool } from '../../types/catalog';
 import { useSettings } from '../../app/settings';
 import {
-  CONTEXTS, buildCommand, contextsFor, heldContexts, initialValues, isRequired, isRmmParam, parametersFor, restrictionIn,
+  CONTEXTS, buildCommand, contextsFor, dryRunOf, heldContexts, initialValues, isDryRunParam, isRequired, isRmmParam, parametersFor, restrictionIn,
   type ContextId, type Values,
 } from '../../lib/command';
 import { bashBlock, powershellBlock, type PasteFile } from '../../lib/paste';
@@ -12,6 +12,9 @@ import { Input, Select } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
 import { CopyButton, Highlighted } from '../../components/CodeBlock';
 import { Section } from '../../components/PageHeader';
+import { ApprovalBadge } from '../../components/badges';
+import { useLoadedCatalog } from '../../app/catalog';
+import { approvalContextsFor, approvalsOn, contextLabel, STATE_LABEL } from '../../lib/approval';
 import { cn } from '../../lib/utils';
 
 function ListInput({ id, values, onChange, invalid, placeholder }: { id: string; values: string[]; onChange: (v: string[]) => void; invalid?: boolean; placeholder?: string }) {
@@ -53,7 +56,8 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
   const contexts = contextsFor(variant, platform);
   const [context, setContext] = useState<ContextId>(contexts[0].id);
   const [set, setSet] = useState<string | undefined>(variant.defaultParameterSet ?? variant.parameterSets[0]);
-  const [values, setValues] = useState<Values>(() => initialValues(tool, variant));
+  const [values, setValues] = useState<Values>(() => initialValues(tool, variant, platform));
+  const catalog = useLoadedCatalog();
   const ctx = CONTEXTS[context];
 
   const params = parametersFor(variant, set);
@@ -160,7 +164,9 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
                 return <div key={p.name} className="py-2.5 text-[12.5px] text-fg-3"><span className="font-mono text-teal">{p.flag}</span> is always on in this context.</div>;
               }
               const needsRmm = (p.requires ?? []).includes('rmm');
-              const disabled = needsRmm && !rmmOn;
+              const dryRun = isDryRunParam(p) ? dryRunOf(variant, platform) : undefined;
+              const dryRunHeld = isDryRunParam(p) && !dryRun?.verified;
+              const disabled = (needsRmm && !rmmOn) || dryRunHeld;
               const required = isRequired(p, set);
               const errs = errorFor(p.name);
               const id = `opt-${normalizeName(p.name)}`;
@@ -213,7 +219,8 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
                         {hintFor(p) && <span className="font-mono text-[11px] text-fg-3">{hintFor(p)}</span>}
                       </label>
                       <p id={`${id}-help`} className="mt-0.5 text-[12.5px] leading-relaxed text-fg-2">{p.help || <span className="italic text-fg-3">Not documented</span>}</p>
-                      {disabled && <p className="mt-0.5 text-[11.5px] text-fg-3">Only in RMM mode.</p>}
+                      {needsRmm && !rmmOn && <p className="mt-0.5 text-[11.5px] text-fg-3">Only in RMM mode.</p>}
+                      {dryRunHeld && <p className="mt-0.5 text-[11.5px] text-warn">Not offered: dry-run is not verified on {platform}. {dryRun?.evidence}</p>}
                       {restriction && p.kind === 'array' && <p className="mt-0.5 text-[11.5px] text-warn">One value in this context: {restriction.replace(/^single-value:\s*/, '')}</p>}
                     </div>
                     <div className={cn(isSwitch ? 'pt-0.5' : 'w-full')}>{control}</div>
@@ -227,6 +234,19 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
       </div>
 
       <div className="space-y-6 bg-sidebar px-8 py-7 max-lg:order-first max-lg:border-b max-lg:border-line-strong lg:min-h-0 lg:overflow-y-auto max-md:px-5">
+        {(() => {
+          const rows = approvalsOn(tool, platform, approvalContextsFor(context, catalog.rmmPlatforms));
+          const best = rows.some((r) => r.state === 'production') ? 'production' : rows.some((r) => r.state === 'pilot') ? 'pilot' : rows.some((r) => r.state === 'revoked') ? 'revoked' : 'none';
+          return (
+            <section aria-label="Operational approval" className="flex flex-wrap items-start gap-x-3 gap-y-1.5 text-[12.5px]">
+              <ApprovalBadge state={best} />
+              <span className="min-w-0 flex-1 text-fg-2">
+                {rows.map((r) => `${contextLabel(r.context, catalog.rmmPlatforms)}: ${r.state === 'none' ? 'not approved' : STATE_LABEL[r.state].toLowerCase()}`).join(' · ')}
+                {best !== 'production' && <span className="block text-fg-3">Not for production customer environments in this context.</span>}
+              </span>
+            </section>
+          );
+        })()}
         <section className="overflow-hidden rounded-md border border-line-strong bg-bg" aria-label="Generated command" aria-live="polite">
           <div className="flex h-10 items-center gap-2 border-b border-line bg-surface px-3">
             <Terminal className="size-3.5 text-teal" />

@@ -4,7 +4,8 @@ import { AlertTriangle, Download, FileCode2, FolderGit2, Info, ListTree, Package
 import { useLoadedCatalog } from '../../app/catalog';
 import { detectPlatform, useSettings } from '../../app/settings';
 import { NotDocumented, Page, PageHeader, Section } from '../../components/PageHeader';
-import { IdChip, PlatformChips, RiskBadge, ValidationBadge, VALIDATION } from '../../components/badges';
+import { ApprovalBadge, IdChip, PlatformChips, RiskBadge, ValidationBadge, VALIDATION } from '../../components/badges';
+import { BASE_CONTEXT_LABELS, approvalsOn, contextLabel, platformState, STATE_LABEL } from '../../lib/approval';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { CodeBlock } from '../../components/CodeBlock';
@@ -13,7 +14,7 @@ import { buttonVariants } from '../../components/ui/button';
 import { SourcePreview } from './SourcePreview';
 import { DeliveryPanel } from './DeliveryPanel';
 import { ParameterTable } from './ParameterTable';
-import type { Platform, ScriptVariant, Tool } from '../../types/catalog';
+import type { Catalog, Platform, ScriptVariant, Tool } from '../../types/catalog';
 import { cn, formatBytes, formatDate } from '../../lib/utils';
 import { NotFound } from '../NotFound';
 
@@ -76,11 +77,21 @@ export function ToolPage() {
         }>
         <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
           <RiskBadge risk={tool.riskLevel} />
+          <ApprovalBadge state={tool.approval.summary} />
           <PlatformChips platforms={tool.platforms} />
           {versions.length > 0 && <span className="font-mono text-[12px] text-fg-3">{versions.map((v) => `v${v}`).join(' · ')}</span>}
         </div>
       </PageHeader>
       <Page>
+        {tool.approval.summary !== 'production' && (
+          <div role="note" className="mb-3 flex gap-3 border-l-2 border-line-strong bg-surface px-4 py-2.5 text-[13px]">
+            <Info className="mt-0.5 size-4 shrink-0 text-fg-3" />
+            <div className="text-fg-2">
+              <span className="font-medium text-fg">{tool.approval.summary === 'pilot' ? 'Pilot only: not approved for production customer environments.' : tool.approval.summary === 'revoked' ? 'Approval revoked: do not use this version in customer environments.' : 'Not approved for production customer environments.'}</span>{' '}
+              Validation results and release membership are shown separately and do not imply approval.
+            </div>
+          </div>
+        )}
         {tool.changesSystem && (
           <div role="note" className="mb-6 flex gap-3 border-l-2 border-warn bg-warn/[0.06] px-4 py-3 text-[13px]">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
@@ -109,7 +120,7 @@ export function ToolPage() {
             <TabsTrigger value="overview"><Info />Overview</TabsTrigger>
             <TabsTrigger value="delivery"><PackageOpen />Delivery</TabsTrigger>
             <TabsTrigger value="parameters"><ListTree />Parameters <span className="font-mono text-[11px] text-fg-3">{variant.parameters.length}</span></TabsTrigger>
-            <TabsTrigger value="validation"><TestTube2 />Validation</TabsTrigger>
+            <TabsTrigger value="validation"><TestTube2 />Validation &amp; approval</TabsTrigger>
             <TabsTrigger value="source"><FileCode2 />Source</TabsTrigger>
           </TabsList>
 
@@ -169,14 +180,12 @@ export function ToolPage() {
                       </Fact>
                     )}
                     <Fact label="RMM mode" source="code">{variant.supportsRmm ? 'Supported (-Rmm / --rmm). Not yet verified under a real RMM agent (hand test 8).' : 'No'}</Fact>
-                    <Fact label="Plan only" source="code">{variant.supportsWhatIf ? (variant.language === 'bash' ? '--what-if' : '-WhatIf') : tool.changesSystem ? 'No' : 'Not needed (read-only)'}</Fact>
-                    <Fact label="Network" source="portal">{tool.networkTraffic.length ? tool.networkTraffic.map((n, i) => <div key={i}>{n.option ? <span className="font-mono text-teal">{n.option}: </span> : null}{n.sends}</div>) : 'Sends nothing beyond this computer'}</Fact>
-                    <Fact label="Release" source="git">{(() => {
-                      const r = variant.releases;
-                      if (!r.length) return <span>Not in a release yet{c.releases[0] ? <span className="text-fg-3"> (latest tag {c.releases[0].tag} predates it)</span> : null}</span>;
-                      const last = r[r.length - 1];
-                      return <span>{last.tag}{last.version ? <> as v{last.version}</> : null}{last.version && variant.version && last.version !== variant.version ? <span className="text-warn"> · v{variant.version} not released yet</span> : null}</span>;
+                    <Fact label="Dry run" source="summary">{(() => {
+                      const dr = variant.dryRun?.[active];
+                      if (!dr) return tool.changesSystem ? 'No dry-run switch' : 'Not needed (read-only)';
+                      return <span><span className="font-mono text-teal">{dr.flag}</span> {dr.verified ? 'verified on ' + active : <span className="text-warn">not verified on {active}: not offered</span>}<span className="block text-[11.5px] text-fg-3">{dr.evidence}</span></span>;
                     })()}</Fact>
+                    <Fact label="Network" source="portal">{tool.networkTraffic.length ? tool.networkTraffic.map((n, i) => <div key={i}>{n.option ? <span className="font-mono text-teal">{n.option}: </span> : null}{n.sends}</div>) : 'Sends nothing beyond this computer'}</Fact>
                     <Fact label="Last changed" source="git">{variant.lastModified ? <span title={variant.lastCommit}>{formatDate(variant.lastModified)}</span> : undefined}</Fact>
                     <Fact label="File">
                       <div className="font-mono text-[11.5px] text-fg-2">{formatBytes(variant.bytes)} · {variant.lineCount} lines</div>
@@ -184,13 +193,8 @@ export function ToolPage() {
                     </Fact>
                   </dl>
                 </Section>
-                <Section size="sm" title="Validation" actions={<Link to={`/tools/${tool.id}/validation`} className="text-blue-text hover:underline">Details</Link>}>
-                  <div className="space-y-2">
-                    {tool.platforms.map((p) => (
-                      <div key={p} className="flex items-center justify-between gap-2 text-[13px]"><span className="text-fg-2">{p}</span><ValidationBadge cell={tool.validation[p]} /></div>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-[12.5px] leading-relaxed text-fg-3">Automated, mocked and CI runs are not production validation. Hand tests on client-like systems are still open.</p>
+                <Section size="sm" title={`Status on ${active}`} actions={<Link to={`/tools/${tool.id}/validation`} className="text-blue-text hover:underline">Details</Link>}>
+                  <StatusFacts tool={tool} variant={variant} platform={active} catalog={c} />
                 </Section>
                 {tool.missing.length > 0 && (
                   <Section size="sm" title="Not documented">
@@ -222,12 +226,75 @@ export function ToolPage() {
   );
 }
 
+function releaseText(variant: ScriptVariant, c: Catalog) {
+  const r = variant.releases;
+  if (!r.length) return <span>Not in a release{c.releases[0] ? <span className="text-fg-3"> (latest tag {c.releases[0].tag} predates it)</span> : null}</span>;
+  const last = r[r.length - 1];
+  return <span>{last.tag}{last.version ? <> as v{last.version}</> : null}{last.version && variant.version && last.version !== variant.version ? <span className="text-warn"> · v{variant.version} not released yet</span> : null}</span>;
+}
+
+/** The three separate dimensions for one platform: validation, release, approval. */
+function StatusFacts({ tool, variant, platform, catalog }: { tool: Tool; variant: ScriptVariant; platform: Platform; catalog: Catalog }) {
+  const state = platformState(tool, platform);
+  const contexts = [...new Set(tool.approval.grants.filter((g) => g.platform === platform).map((g) => g.context))];
+  return (
+    <dl>
+      <Fact label="Validation" source="summary"><ValidationBadge cell={tool.validation[platform]} /></Fact>
+      <Fact label="Release" source="git">{releaseText(variant, catalog)}</Fact>
+      <Fact label="Approval">
+        <ApprovalBadge state={state} />
+        {contexts.length > 0 && <div className="mt-1 text-[12px] text-fg-2">{contexts.map((x) => contextLabel(x, catalog.rmmPlatforms)).join(' · ')}</div>}
+        <span className="ml-1.5 align-middle font-mono text-[10px] text-fg-3">· approvals.yml</span>
+      </Fact>
+    </dl>
+  );
+}
+
+function ApprovalDetail({ tool }: { tool: Tool }) {
+  const c = useLoadedCatalog();
+  const all = [...Object.keys(BASE_CONTEXT_LABELS), ...c.rmmPlatforms.map((r) => `rmm:${r.id}`)];
+  return (
+    <Section size="sm" title="Operational approval" className="mt-10" actions={<span className="font-mono text-[11px] text-fg-3">{c.approvalsSource.file}</span>}>
+      <p className="mb-3 text-[13px] text-fg-2">Approval for customer environments is recorded per script version (bound to its SHA-256), platform and execution context. It is separate from the validation above and from release membership.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead><tr className="border-b border-line text-left"><th className="py-2 pr-4 font-normal ah-label">Context</th>{tool.platforms.map((p) => <th key={p} className="px-2 py-2 font-normal ah-label">{p}</th>)}</tr></thead>
+          <tbody>
+            {all.map((ctx) => (
+              <tr key={ctx} className="border-b border-line last:border-0 align-top">
+                <td className="py-2.5 pr-4 text-fg-2">{contextLabel(ctx, c.rmmPlatforms)}</td>
+                {tool.platforms.map((p) => {
+                  const a = approvalsOn(tool, p, [ctx])[0];
+                  return (
+                    <td key={p} className="px-2 py-2.5">
+                      <span className={a.state === 'none' ? 'text-fg-3' : 'text-fg'}>{a.state === 'none' ? 'Not approved' : STATE_LABEL[a.state]}</span>
+                      {a.grant && <div className="mt-0.5 text-[11.5px] text-fg-3">v{a.grant.version} · {a.grant.approvedOn} · {a.grant.approvedBy}{a.grant.organizationalApproval ? ` · ${a.grant.organizationalApproval.reference}` : ''}{a.grant.conditions ? ` · ${a.grant.conditions}` : ''}{a.grant.revocation ? ` · revoked ${a.grant.revocation.date}: ${a.grant.revocation.reason}` : ''}</div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {tool.approval.outdated.length > 0 && (
+        <div className="mt-4 border-l-2 border-warn pl-3">
+          <div className="ah-label mb-1">Approvals that no longer apply</div>
+          {tool.approval.outdated.map((o, i) => <p key={i} className="text-[12.5px] text-fg-2">{o.platform} · {STATE_LABEL[o.state]} for v{o.version}: {o.reason}. Re-approval needed.</p>)}
+        </div>
+      )}
+      {c.approvalsSource.entries === 0 && <p className="mt-3 text-[12.5px] text-fg-3">No script has been approved yet{c.approvalsSource.maintainers === 0 ? ', and no maintainers are designated' : ''}.</p>}
+    </Section>
+  );
+}
+
 function ValidationDetail({ tool }: { tool: Tool }) {
   const c = useLoadedCatalog();
   const tests = [...new Set(tool.variants.flatMap((v) => v.tests))];
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Section size="sm" title="Status by platform" actions={<span className="font-mono text-[11px] text-fg-3">{c.validationSource.file}</span>}>
+      <div>
+      <Section size="sm" title="Functional validation by platform" actions={<span className="font-mono text-[11px] text-fg-3">{c.validationSource.file}</span>}>
         <table className="w-full text-[13px]">
           <thead><tr className="border-b border-line text-left"><th className="py-2 pr-4 font-normal ah-label">Platform</th><th className="px-2 py-2 font-normal ah-label">Level</th><th className="py-2 pl-4 font-normal ah-label">As recorded</th></tr></thead>
           <tbody>
@@ -245,6 +312,8 @@ function ValidationDetail({ tool }: { tool: Tool }) {
         </dl>
         <p className="mt-3 text-[12.5px] text-fg-3">Table updated {formatDate(tool.validationDate)}.</p>
       </Section>
+      <ApprovalDetail tool={tool} />
+      </div>
       <div className="space-y-9 lg:border-l lg:border-line lg:pl-8">
         <Section size="sm" title="Automated tests that name this tool">
           {tests.length ? <ul className="space-y-1">{tests.map((t) => <li key={t} className="font-mono text-[12px] text-fg-2">{t}</li>)}</ul> : <NotDocumented what="No test file names these scripts." />}
@@ -257,7 +326,7 @@ function ValidationDetail({ tool }: { tool: Tool }) {
                 href={`${c.repository.url}/blob/${c.repository.commit ?? 'main'}/docs/toolkit-review/final-summary.md#${h.anchor}`}>{h.title}</a></li>
             ))}
           </ul>
-          <p className="mt-3 text-[12.5px] text-fg-3">No readiness score is shown: the repository records test levels, not production sign-off. Release approval (being in a tagged release) is shown separately under Details.</p>
+          <p className="mt-3 text-[12.5px] text-fg-3">No readiness score is shown. Functional validation, release membership and operational approval are separate records.</p>
         </Section>
       </div>
     </div>

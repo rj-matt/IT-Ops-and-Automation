@@ -1,4 +1,5 @@
-import type { Elevation, Language, Platform, RiskLevel, Tool, ValidationLevel } from '../types/catalog';
+import type { ApprovalState, Elevation, Language, Platform, RiskLevel, Tool, ValidationLevel } from '../types/catalog';
+import { platformState } from './approval';
 
 export interface ToolFilters {
   domain: string[];
@@ -9,13 +10,15 @@ export interface ToolFilters {
   elevation: Elevation[];
   /** a tool matches when ANY of its platforms has one of these levels */
   validation: ValidationLevel[];
+  /** operational approval; a tool matches when ANY selected platform has one of these states */
+  approval: (ApprovalState | 'none')[];
   rmm: boolean | null;
   whatIf: boolean | null;
   network: boolean | null;
 }
 
 export const EMPTY_FILTERS: ToolFilters = {
-  domain: [], fn: [], platform: [], language: [], risk: [], elevation: [], validation: [], rmm: null, whatIf: null, network: null,
+  domain: [], fn: [], platform: [], language: [], risk: [], elevation: [], validation: [], approval: [], rmm: null, whatIf: null, network: null,
 };
 
 const any = <T,>(selected: T[], values: T[]) => selected.length === 0 || values.some((v) => selected.includes(v));
@@ -32,6 +35,10 @@ export function matchesFilters(t: Tool, f: ToolFilters): boolean {
       .filter(([p]) => f.platform.length === 0 || f.platform.includes(p as Platform))
       .map(([, c]) => c!.level);
     if (!levels.some((l) => f.validation.includes(l))) return false;
+  }
+  if (f.approval.length) {
+    const states = t.platforms.filter((p) => f.platform.length === 0 || f.platform.includes(p)).map((p) => platformState(t, p));
+    if (!states.some((st) => f.approval.includes(st))) return false;
   }
   if (f.rmm !== null && t.variants.some((v) => v.supportsRmm) !== f.rmm) return false;
   if (f.whatIf !== null && t.variants.some((v) => v.supportsWhatIf) !== f.whatIf) return false;
@@ -61,7 +68,7 @@ export function filtersFromParams(p: URLSearchParams): { filters: ToolFilters; q
     q: p.get('q') ?? '',
     filters: {
       domain: list('domain'), fn: list('fn'), platform: list('platform') as Platform[], language: list('language') as Language[],
-      risk: list('risk') as RiskLevel[], elevation: list('elevation') as Elevation[], validation: list('validation') as ValidationLevel[],
+      risk: list('risk') as RiskLevel[], elevation: list('elevation') as Elevation[], validation: list('validation') as ValidationLevel[], approval: list('approval') as (ApprovalState | 'none')[],
       rmm: bool('rmm'), whatIf: bool('whatIf'), network: bool('network'),
     },
   };
