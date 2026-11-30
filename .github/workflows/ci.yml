@@ -10,8 +10,8 @@
 # changed paths and selects the windows, linux, macos and portal jobs that cover them. Any doubt
 # (unknown path, missing base, tag, schedule, manual run) selects every job. Draft pull requests
 # run the Linux and portal jobs only; marking one ready for review runs its full scope. A push to
-# main whose tree a pull request run already validated with the same scope is not run again,
-# unless the change touches the workflow or the classifier.
+# main skips a job only if a ready pull request run from this repository (not a fork) already
+# passed that same job on the same tree; changes to the workflow or classifier always run.
 name: CI
 
 on:
@@ -112,11 +112,21 @@ jobs:
           elif [ "$EVENT" = "pull_request" ]; then
             record=true
           elif [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ] && [ "$CICONFIG" != "true" ]; then
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-validated-$TREE" --jq '[.artifacts[] | select(.expired == false)] | length' 2>/dev/null || echo 0)
-            if [ "${n:-0}" -gt 0 ]; then
-              echo "Tree $TREE was validated by a pull request run with the same scope: not run again." >>"$GITHUB_STEP_SUMMARY"
-              W=false; L=false; M=false; P=false
-            fi
+            # Per job: skip only if a pull request run of THIS repository (fork runs can name an
+            # artifact anything) passed that job on this exact tree. The tree includes the
+            # workflow, so the record was written by this same workflow. Any API error: run.
+            validated() {
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-validated-$TREE-$1" \
+                --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length' 2>/dev/null) || n=0
+              [ "${n:-0}" -gt 0 ]
+            }
+            for job in windows linux macos portal; do
+              case $job in windows) cur=$W ;; linux) cur=$L ;; macos) cur=$M ;; portal) cur=$P ;; esac
+              if [ "$cur" = "true" ] && validated "$job"; then
+                echo "$job: passed on tree $TREE in a pull request run; not run again." >>"$GITHUB_STEP_SUMMARY"
+                case $job in windows) W=false ;; linux) L=false ;; macos) M=false ;; portal) P=false ;; esac
+              fi
+            done
           fi
           { echo "windows=$W"; echo "linux=$L"; echo "macos=$M"; echo "portal=$P"; echo "record=$record"; } >>"$GITHUB_OUTPUT"
           echo "Jobs: windows=$W linux=$L macos=$M portal=$P" >>"$GITHUB_STEP_SUMMARY"
@@ -358,12 +368,12 @@ jobs:
           POWERSHELL_TELEMETRY_OPTOUT: '1'
         run: npm run check
 
-  # Marks this tree as validated with the pull request's full scope, so the push to main that
-  # merges it does not run the same jobs again. Only after every selected job passed.
+  # Records, per job, that it passed on this tree in a ready pull request run, so the push to main
+  # that merges it can skip that job (see the scope job). One artifact per job that passed.
   record:
-    name: Record validated tree
+    name: Record validated jobs
     needs: [scope, windows, linux, macos, portal]
-    if: ${{ !cancelled() && needs.scope.outputs.record == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    if: ${{ !cancelled() && needs.scope.outputs.record == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -373,11 +383,18 @@ jobs:
         run: |
           mkdir -p record
           printf 'tree=%s\nrun=%s\nsha=%s\n' "$TREE" "$GITHUB_RUN_ID" "$GITHUB_SHA" > record/validated.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-validated-${{ needs.scope.outputs.tree }}
-          path: record/validated.txt
-          retention-days: 14
+      - if: ${{ needs.windows.result == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'ci-validated-${{ needs.scope.outputs.tree }}-windows', path: record/validated.txt, retention-days: 14 }
+      - if: ${{ needs.linux.result == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'ci-validated-${{ needs.scope.outputs.tree }}-linux', path: record/validated.txt, retention-days: 14 }
+      - if: ${{ needs.macos.result == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'ci-validated-${{ needs.scope.outputs.tree }}-macos', path: record/validated.txt, retention-days: 14 }
+      - if: ${{ needs.portal.result == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'ci-validated-${{ needs.scope.outputs.tree }}-portal', path: record/validated.txt, retention-days: 14 }
 
   # One result for the whole run: fails if any selected job failed or was cancelled. Skipped
   # jobs are fine (not needed for this change).

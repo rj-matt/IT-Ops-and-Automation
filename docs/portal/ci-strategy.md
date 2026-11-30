@@ -1,6 +1,6 @@
 # CI strategy: change-aware validation within the free allowance
 
-Updated 2026-11-30. Implemented in `.github/workflows/ci.yml` and `tools/Get-CIScope.ps1`
+Updated 2026-11-30 (deduplication reviewed and narrowed the same day). Implemented in `.github/workflows/ci.yml` and `tools/Get-CIScope.ps1`
 (tested by `tests/Test-CIScope.ps1`). **Not yet run on GitHub**: it takes effect when the branch
 is pushed, which needs approval.
 
@@ -69,12 +69,25 @@ tracked toolkit script selects at least the platforms the README catalog lists i
 - **Draft pull requests** run the Linux and portal jobs only (about $0.09). Marking the pull
   request ready for review runs its full scope.
 - **Superseded pull-request runs** are cancelled. Runs on `main` and on tags are never cancelled.
-- **PR then merge.** A passing ready-for-review pull request run records its tree hash as a
-  14-day artifact (`ci-validated-<tree>`). When the push to `main` has the same tree (merge,
-  squash or rebase with `main` unchanged), it runs only the scope and result jobs. Two cases
-  skip this and always run in full:
-  - The change touches the workflow or the classifier (`ciconfig`).
-  - No record exists (draft pull request, direct push, or `main` moved since the PR run).
+- **PR then merge (per-job reuse).** A ready pull request run records, **for each job that
+  passed**, an artifact `ci-validated-<tree>-<job>` (14 days). The push to `main` skips a job
+  only if all of these hold:
+  - The push needs that job.
+  - A record exists for the **same tree and the same job**.
+  - The record came from a run of **this repository**: a pull request from a fork can upload
+    an artifact with any name, so its records are ignored.
+
+  Why the reuse is sound:
+  - The tree hash covers every file, the workflow and the tests included. A pull request run
+    executes the workflow from its merge commit, so the record was written by this same
+    workflow, with these same tests, on exactly the code being pushed.
+  - Reuse is per job, so if `main` moved and the push needs a platform the pull request never
+    ran, that job runs.
+  - A push that changes the workflow or the classifier never reuses anything (`ciconfig`).
+  - Any error reading the records means the job runs.
+
+  Reviewed 2026-11-30. The first version recorded one "validated tree" for the whole run. It did
+  not say which jobs had run, and it trusted records from forks. Both are fixed.
 - **One result job** reports the whole run. A skipped job counts as "not needed"; a failed or
   cancelled job fails the run.
 
