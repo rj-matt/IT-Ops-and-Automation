@@ -1,5 +1,12 @@
 # Zero-cost architecture: hosting, distribution, signing, costs and contingencies
 
+> **Direction changed on 2026-11-30.** The portal is distributed through the existing
+> SharePoint-synchronized library (`sharepoint-distribution.md`, ADR-44). A separately hosted
+> web app is a possible later enhancement: the hosting research below is **kept, but no vendor is
+> selected**, and nothing is requested or provisioned (ADR-31). DNS is not migrated for a
+> branded hostname (ADR-33). The cost inventory, signing and contingency sections still apply.
+> With SharePoint, the "offline build" of option D became the main build (ADR-43).
+
 Updated 2026-11-30. This document replaces the Azure Static Web Apps Standard recommendation in
 `hosting-options.md`. Everything in it is a proposal. Nothing has been provisioned, no DNS has
 changed, and no identity resource has been created.
