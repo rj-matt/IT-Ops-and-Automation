@@ -8,6 +8,7 @@ import { Overview } from '../features/overview/Overview';
 import { Explorer } from '../features/explorer/Explorer';
 import { ToolPage } from '../features/tool/ToolPage';
 import { BuilderPage } from '../features/builder/BuilderPage';
+import { AnalyzerPage } from '../features/analyzer/AnalyzerPage';
 import { NotFound } from '../features/NotFound';
 
 function Loaded() {
@@ -43,6 +44,7 @@ function Loaded() {
         <Route path="tools/:id/:tab" element={<ToolPage />} />
         <Route path="builder" element={<BuilderPage />} />
         <Route path="builder/:id" element={<BuilderPage />} />
+        <Route path="analyzer" element={<AnalyzerPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -1,0 +1,60 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "B4",
+  "ScriptName": "Restart-CommonServices",
+  "Version": "2.0",
+  "Platform": "Windows Server",
+  "OSVersion": "Windows 11 Pro",
+  "Shell": "Windows PowerShell 5.1",
+  "Host": "WS-CONTOSO-014",
+  "User": "CONTOSO\\techuser",
+  "IsAdmin": "yes",
+  "RiskLevel": "Read-Only",
+  "Parameters": {
+    "Services": [
+      "Spooler"
+    ]
+  },
+  "Timestamp": "2026-11-24 09:14",
+  "EndTime": "2026-11-24T09:15:01-08:00",
+  "Summary": {
+    "PASS": 2,
+    "WARN": 0,
+    "FAIL": 0,
+    "INFO": 0,
+    "SKIPPED": 0,
+    "ERROR": 0
+  },
+  "Findings": [
+    {
+      "Id": "B5.Services.Spooler",
+      "Category": "Services",
+      "Check": "Spooler",
+      "Status": "MAYBE",
+      "Severity": "Urgent",
+      "Target": "WS-CONTOSO-014",
+      "Detail": "Restarted.",
+      "Recommendation": "",
+      "Evidence": "not an object"
+    },
+    {
+      "Id": "B4.Services.BITS",
+      "Category": "",
+      "Check": "BITS",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "WS-CONTOSO-014",
+      "Detail": 3,
+      "Recommendation": "",
+      "Evidence": null
+    }
+  ],
+  "Data": {
+    "Services": [
+      {
+        "Name": "Spooler"
+      },
+      "not a row"
+    ]
+  }
+}

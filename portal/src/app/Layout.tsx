@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { FolderGit2, LayoutGrid, Library, Menu, Moon, Search, SquareTerminal, Sun, X } from 'lucide-react';
+import { FileSearch, FolderGit2, LayoutGrid, Library, Menu, Moon, Search, SquareTerminal, Sun, X } from 'lucide-react';
 import { useLoadedCatalog } from './catalog';
 import { useSettings } from './settings';
 import { CommandPalette } from './CommandPalette';
@@ -87,6 +87,7 @@ function Sidebar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <Item to="/" icon={LayoutGrid}>Overview</Item>
           <Item to="/tools" icon={Library} count={c.tools.length}>Tool Library</Item>
           <Item to="/builder" icon={SquareTerminal}>Command Builder</Item>
+          <Item to="/analyzer" icon={FileSearch}>Results Analyzer</Item>
         </Group>
       </div>
       <div className="border-t border-line px-5 py-3">

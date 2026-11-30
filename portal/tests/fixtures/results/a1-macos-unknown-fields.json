@@ -1,0 +1,62 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "A1",
+  "ScriptName": "get-endpoint-security-status-macos",
+  "Version": "1.4.0",
+  "Platform": "macOS",
+  "OSVersion": "macOS 15.1 (24B83)",
+  "Shell": "bash 3.2.57",
+  "Host": "MB-CONTOSO-007",
+  "User": "techuser",
+  "IsAdmin": false,
+  "RiskLevel": "Read-Only",
+  "Parameters": {
+    "Passive": "true"
+  },
+  "Timestamp": "2026-11-26T08:00:00+00:00",
+  "EndTime": "2026-11-26T08:00:04+00:00",
+  "Summary": {
+    "PASS": 1,
+    "WARN": 1,
+    "FAIL": 0,
+    "INFO": 0,
+    "SKIPPED": 0,
+    "ERROR": 0
+  },
+  "Findings": [
+    {
+      "Id": "A1.Encryption.FileVault",
+      "Category": "Encryption",
+      "Check": "FileVault",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "MB-CONTOSO-007",
+      "Detail": "FileVault is on.",
+      "Recommendation": "",
+      "Evidence": {
+        "Status": "On"
+      }
+    },
+    {
+      "Id": "A1.Firewall.Firewall",
+      "Category": "Firewall",
+      "Check": "Application firewall",
+      "Status": "WARN",
+      "Severity": "Medium",
+      "Target": "MB-CONTOSO-007",
+      "Detail": "The application firewall is off.",
+      "Recommendation": "Turn it on in System Settings > Network > Firewall.",
+      "Evidence": null,
+      "Extra": "a field schema 2.0 does not define"
+    }
+  ],
+  "Data": {
+    "Protection": [
+      {
+        "Name": "XProtect",
+        "Version": "5280"
+      }
+    ]
+  },
+  "Notes": "unknown top-level field (synthetic)"
+}

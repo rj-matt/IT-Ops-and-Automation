@@ -1,0 +1,62 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "B3",
+  "ScriptName": "get-recent-critical-errors",
+  "Version": "1.3.0",
+  "Platform": "Linux",
+  "OSVersion": "Debian GNU/Linux 12 (bookworm)",
+  "Shell": "bash 5.2.15",
+  "Host": "SRV-CONTOSO-03",
+  "User": "techuser",
+  "IsAdmin": false,
+  "RiskLevel": "Read-Only",
+  "Parameters": {
+    "Hours": "48"
+  },
+  "Timestamp": "2026-11-27T22:10:00-05:00",
+  "EndTime": "2026-11-27T22:10:05-05:00",
+  "Summary": {
+    "PASS": 1,
+    "WARN": 0,
+    "FAIL": 0,
+    "INFO": 0,
+    "SKIPPED": 1,
+    "ERROR": 1
+  },
+  "Findings": [
+    {
+      "Id": "B3.Logs.System-log",
+      "Category": "Logs",
+      "Check": "System journal",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "SRV-CONTOSO-03",
+      "Detail": "No critical entries in 48 h.",
+      "Recommendation": "",
+      "Evidence": null
+    },
+    {
+      "Id": "B3.Logs.Kernel",
+      "Category": "Logs",
+      "Check": "Kernel messages",
+      "Status": "SKIPPED",
+      "Severity": "Info",
+      "Target": "SRV-CONTOSO-03",
+      "Detail": "Needs root or the adm group; run with sudo for this check.",
+      "Recommendation": "",
+      "Evidence": null
+    },
+    {
+      "Id": "B3.Crashes.Crash-reports",
+      "Category": "Crashes",
+      "Check": "Crash reports",
+      "Status": "ERROR",
+      "Severity": "Low",
+      "Target": "SRV-CONTOSO-03",
+      "Detail": "coredumpctl failed: exit code 1.",
+      "Recommendation": "Run again; if it repeats, check systemd-coredump.",
+      "Evidence": null
+    }
+  ],
+  "Data": {}
+}

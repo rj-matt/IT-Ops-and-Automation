@@ -47,6 +47,10 @@ const builder = text(dist, '#/builder/B5?platform=Windows');
 const squeezed = builder.replace(/\s+/g, '');
 check('Command Builder generates a command', squeezed.includes('powershell.exe-NoProfile-ExecutionPolicyBypass-File') && squeezed.includes('Get-DiskSpaceReport.ps1'), builder.slice(-800));
 
+const analyzer = text(dist, '#/analyzer?samples=1');
+check('Results Analyzer reads the synthetic samples offline', /Synthetic samples/.test(analyzer) && /Pending restart/.test(analyzer) && /Legacy 1\.0/.test(analyzer), analyzer.slice(0, 600));
+check('hostile sample text is shown as text', /<script>alert\('x'\)<\/script>/.test(analyzer), analyzer.slice(0, 400));
+
 // a partly synchronized / altered release: work on copies
 const work = mkdtempSync(join(tmpdir(), 'ah-offline-'));
 try {
