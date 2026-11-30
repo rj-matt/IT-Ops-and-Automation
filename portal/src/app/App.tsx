@@ -21,8 +21,9 @@ function Loaded() {
           <p className="mt-1 font-mono text-[12px] text-fg-3">{error.message}</p>
           {error.integrity && (
             <p className="mt-3 text-[13px] text-fg-2">
-              Nothing from it is shown. Wait for OneDrive to finish synchronizing and reload, or open
-              Automation Hub again from its launcher (it offers the previous release).
+              Nothing from it is shown. Wait for OneDrive to finish synchronizing and reload, or{' '}
+              <a className="text-blue-text hover:underline" href="../../Open%20Automation%20Hub.html?previous=1">open the previous release</a>{' '}
+              from the published folder.
             </p>
           )}
         </div>
