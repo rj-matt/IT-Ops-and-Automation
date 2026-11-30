@@ -77,6 +77,15 @@ export function DeliveryPanel({ tool, variant, platform }: { tool: Tool; variant
           })}
         </div>
       )}
+      {methods.some((m) => m.id === 'paste' && m.status !== 'not-applicable') && c.endpointSecurity.length > 0 && (
+        <div className="mt-2 text-[12.5px] text-fg-3">
+          <span className="ah-label mr-2">Endpoint security</span>
+          {c.endpointSecurity.map((e) => {
+            const f = e.findings.filter((x) => x.platform === platform);
+            return <span key={e.id} className="mr-3">{e.name}: {f.length ? f.map((x) => `${x.method} ${x.result} (${x.testedOn})`).join(', ') : 'not acceptance-tested'}{e.status === 'unconfirmed' ? ' · use not confirmed' : ''}</span>;
+          })}
+        </div>
+      )}
       {pkg && (
         <p className="mt-4 text-[12.5px] text-fg-3">
           Package <span className="font-mono">{pkg.path.split('/').pop()}</span>: {pkg.files.join(', ')}. <span className="font-mono">sha256 {pkg.sha256.slice(0, 16)}…</span>

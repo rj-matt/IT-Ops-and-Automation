@@ -21,7 +21,7 @@ import { codeFacts, computeDelivery, staleQuotes, type DeliverySupplement } from
 import { checkApprovals, parseApprovals, resolveApproval, type ApprovalsFile } from './approvals';
 import { dryRunFlag, dryRunFor } from './dryrun';
 import type {
-  Catalog, CatalogWarning, CommitInfo, DryRun, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, RmmPlatform, Runbook,
+  Catalog, CatalogWarning, CommitInfo, DryRun, EndpointSecurityProduct, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, RmmPlatform, Runbook,
   ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel, ValidationOutcome,
 } from '../src/types/catalog';
 import { normalizeName } from '../src/lib/names';
@@ -63,6 +63,7 @@ interface Supplement {
   symptoms: Symptom[];
   delivery?: DeliverySupplement;
   rmmPlatforms?: RmmPlatform[];
+  endpointSecurity?: EndpointSecurityProduct[];
 }
 
 function readText(rel: string): string {
@@ -589,7 +590,12 @@ function main() {
   }
 
   // RMM platforms (metadata only) and operational approvals
-  const rmmPlatforms: RmmPlatform[] = (supplement.rmmPlatforms ?? []).map((r) => ({ ...r, version: r.version ?? null, findings: r.findings ?? [] }));
+  const rmmPlatforms: RmmPlatform[] = (supplement.rmmPlatforms ?? []).map((r) => ({
+    ...r, version: r.version ?? null, findings: r.findings ?? [],
+    limits: { scriptChars: r.limits?.scriptChars ?? null, outputChars: r.limits?.outputChars ?? null, timeoutSeconds: r.limits?.timeoutSeconds ?? null },
+  }));
+  const endpointSecurity: EndpointSecurityProduct[] = (supplement.endpointSecurity ?? []).map((e) => ({ ...e, version: e.version ?? null, findings: e.findings ?? [] }));
+  if (new Set(endpointSecurity.map((e) => e.id)).size !== endpointSecurity.length) errors.push('supplement.yml endpointSecurity: duplicate id');
   const rmmIds = rmmPlatforms.map((r) => r.id);
   if (new Set(rmmIds).size !== rmmIds.length) errors.push('supplement.yml rmmPlatforms: duplicate id');
   rmmPlatforms.forEach((r) => r.findings.forEach((f) => checkRef(f.tool, `rmmPlatforms.${r.id}.findings`)));
@@ -697,6 +703,7 @@ function main() {
     validationSource: { file: 'docs/toolkit-review/final-summary.md', updated: validation.updated },
     approvalsSource: { file: approvalsRel, maintainers: approvalsFile.maintainers.length, entries: approvalsFile.approvals.length },
     rmmPlatforms,
+    endpointSecurity,
     warnings,
     archived,
   };

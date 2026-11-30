@@ -6,7 +6,7 @@ import {
   CONTEXTS, buildCommand, contextsFor, dryRunOf, heldContexts, initialValues, isDryRunParam, isRequired, isRmmParam, parametersFor, restrictionIn,
   type ContextId, type Values,
 } from '../../lib/command';
-import { bashBlock, powershellBlock, type PasteFile } from '../../lib/paste';
+import { bashBlock, blockSize, powershellBlock, type PasteFile } from '../../lib/paste';
 import { normalizeName } from '../../lib/names';
 import { Input, Select } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
@@ -261,7 +261,14 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
                 : (
                   <div>
                     <div className="border-b border-line px-4 py-2 text-[12px] text-fg-3">
-                      {block.text.split('\n').length} lines · runs: <span className="font-mono text-fg-2">{result.command}</span>
+                      {(() => {
+                        const z = blockSize(block.text);
+                        const limits = catalog.rmmPlatforms.map((r) => r.limits.scriptChars).filter((n): n is number => n !== null);
+                        const over = limits.length > 0 && z.chars > Math.min(...limits);
+                        return <>{z.lines} lines · {z.chars.toLocaleString()} characters{over ? <span className="text-warn"> · larger than a measured RMM limit: use the package</span> : limits.length === 0 ? ' · RMM console limits not yet measured' : ''}</>;
+                      })()}
+                      <div>runs: <span className="font-mono text-fg-2">{result.command}</span></div>
+                      <div>SHA-256 checks: <span className="text-fg-2">transfer integrity only</span> (detects a cut or altered paste; does not prove who made the file).</div>
                     </div>
                     <pre className="max-h-[46vh] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.6] text-fg">{block.text.split('\n').slice(0, 8).join('\n')}{'\n'}<span className="text-fg-3">… {block.text.split('\n').length - 14} lines of encoded script …</span>{'\n'}{block.text.split('\n').slice(-7).join('\n')}</pre>
                   </div>

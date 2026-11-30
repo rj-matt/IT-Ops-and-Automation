@@ -13,6 +13,7 @@
 #                   the default run sends it.
 #   constraints     Rules documented in prose that the code does not declare.
 #   builder         Command-builder limits for invocation forms not verified by hand.
+#   endpointSecurity  Endpoint security products the acceptance tests run against (unconfirmed).
 #   rmmPlatforms    RMM products the acceptance tests cover. Not confirmed as in use until the
 #                   organization says so; findings hold recorded test results only.
 #   symptoms        Troubleshooting scenarios -> ordered tools. NEW guidance written for the
@@ -153,14 +154,32 @@ rmmPlatforms:
     name: RMM platform A
     status: unconfirmed
     version: null
+    limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
     findings: []
   - id: rmm-b
     name: RMM platform B
     status: unconfirmed
     version: null
+    limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
     findings: []
   - id: rmm-c
     name: RMM platform C
+    status: unconfirmed
+    version: null
+    limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
+    findings: []
+
+# Endpoint security products for acceptance testing (docs/portal/acceptance-checklist.md, C7).
+# Products, versions and policies in production are unconfirmed. Tests run against the policy as
+# deployed: no exclusions are added for the portal. findings: [] until a test is recorded.
+endpointSecurity:
+  - id: endpoint-a
+    name: Endpoint security product A
+    status: unconfirmed
+    version: null
+    findings: []
+  - id: endpoint-b
+    name: Endpoint security product B
     status: unconfirmed
     version: null
     findings: []
