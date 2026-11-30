@@ -3,8 +3,15 @@
 # (and refuses it in CI), and a network guard blocks and counts every connection the tests try to
 # make beyond the runner; any blocked attempt fails the job. No secrets, no tenant connections.
 # Only the harness summary is uploaded; script results and logs stay on the runner.
-# On a version tag (v*), after all three test jobs pass, the release job builds the technician
+# On a version tag (v*), after all test jobs pass, the release job builds the technician
 # package with tools/Build-Release.ps1 and uploads it as an artifact.
+#
+# Change-aware (docs/portal/ci-strategy.md): the scope job runs tools/Get-CIScope.ps1 on the
+# changed paths and selects the windows, linux, macos and portal jobs that cover them. Any doubt
+# (unknown path, missing base, tag, schedule, manual run) selects every job. Draft pull requests
+# run the Linux and portal jobs only; marking one ready for review runs its full scope. A push to
+# main whose tree a pull request run already validated with the same scope is not run again,
+# unless the change touches the workflow or the classifier.
 name: CI
 
 on:
@@ -13,13 +20,19 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    # full regression, first Sunday-ish of the month (within the free allowance; see ci-strategy.md)
+    - cron: '17 6 1 * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # superseded pull request runs are cancelled; every main and tag run completes
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PSSA_VERSION: '1.25.0'
@@ -30,8 +43,88 @@ env:
   POWERSHELL_UPDATECHECK: 'Off'
 
 jobs:
+  scope:
+    name: Scope (which jobs this change needs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      windows: ${{ steps.final.outputs.windows }}
+      linux: ${{ steps.final.outputs.linux }}
+      macos: ${{ steps.final.outputs.macos }}
+      portal: ${{ steps.final.outputs.portal }}
+      record: ${{ steps.final.outputs.record }}
+      tree: ${{ steps.classify.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Classify the changed paths
+        id: classify
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $eventName = switch ($env:EVENT) {
+            'pull_request' { 'pull_request' }
+            'push' { if ($env:REF -like 'refs/tags/*') { 'tag' } else { 'push' } }
+            'schedule' { 'schedule' }
+            default { 'workflow_dispatch' }
+          }
+          $base = if ($eventName -eq 'pull_request') { $env:PR_BASE } elseif ($eventName -eq 'push') { $env:PUSH_BEFORE } else { '' }
+          $json = pwsh -NoProfile -File tools/Get-CIScope.ps1 -EventName $eventName -Base "$base" -Head HEAD -GitHubOutput $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Get-CIScope failed' }
+          $json | Out-String | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('tree={0}' -f (git rev-parse 'HEAD^{tree}'))
+
+      - name: Final scope (draft pull requests, already validated pushes)
+        id: final
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          TREE: ${{ steps.classify.outputs.tree }}
+          W: ${{ steps.classify.outputs.windows }}
+          L: ${{ steps.classify.outputs.linux }}
+          M: ${{ steps.classify.outputs.macos }}
+          P: ${{ steps.classify.outputs.portal }}
+          CICONFIG: ${{ steps.classify.outputs.ciconfig }}
+        run: |
+          set -eu
+          # fail safe: an empty classifier output means "run everything"
+          W=${W:-true}; L=${L:-true}; M=${M:-true}; P=${P:-true}
+          record=false
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ]; then
+            echo "Draft pull request: Linux and portal jobs only; mark it ready for review for the full scope." >>"$GITHUB_STEP_SUMMARY"
+            # the platform jobs this change needs are replaced by the Linux job until it is ready
+            if [ "$W" = "true" ] || [ "$M" = "true" ]; then L=true; fi
+            W=false; M=false
+          elif [ "$EVENT" = "pull_request" ]; then
+            record=true
+          elif [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ] && [ "$CICONFIG" != "true" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-validated-$TREE" --jq '[.artifacts[] | select(.expired == false)] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then
+              echo "Tree $TREE was validated by a pull request run with the same scope: not run again." >>"$GITHUB_STEP_SUMMARY"
+              W=false; L=false; M=false; P=false
+            fi
+          fi
+          { echo "windows=$W"; echo "linux=$L"; echo "macos=$M"; echo "portal=$P"; echo "record=$record"; } >>"$GITHUB_OUTPUT"
+          echo "Jobs: windows=$W linux=$L macos=$M portal=$P" >>"$GITHUB_STEP_SUMMARY"
+
   windows:
     name: Windows (PowerShell 5.1 and 7)
+    needs: scope
+    if: ${{ needs.scope.outputs.windows == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -92,6 +185,8 @@ jobs:
 
   linux:
     name: Linux (PowerShell 7, bash)
+    needs: scope
+    if: ${{ needs.scope.outputs.linux == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -159,6 +254,8 @@ jobs:
 
   macos:
     name: macOS (PowerShell 7, /bin/bash 3.2)
+    needs: scope
+    if: ${{ needs.scope.outputs.macos == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -233,10 +330,75 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  portal:
+    name: Portal (catalog, typecheck, tests, build)
+    needs: scope
+    if: ${{ needs.scope.outputs.portal == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the catalog reads git history and tags (last change per script, release membership)
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: portal/.nvmrc
+
+      - name: Install (lockfile only)
+        run: npm ci --no-audit --no-fund
+
+      - name: Catalog, typecheck, tests, build
+        env:
+          POWERSHELL_TELEMETRY_OPTOUT: '1'
+        run: npm run check
+
+  # Marks this tree as validated with the pull request's full scope, so the push to main that
+  # merges it does not run the same jobs again. Only after every selected job passed.
+  record:
+    name: Record validated tree
+    needs: [scope, windows, linux, macos, portal]
+    if: ${{ !cancelled() && needs.scope.outputs.record == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the record
+        env:
+          TREE: ${{ needs.scope.outputs.tree }}
+        run: |
+          mkdir -p record
+          printf 'tree=%s\nrun=%s\nsha=%s\n' "$TREE" "$GITHUB_RUN_ID" "$GITHUB_SHA" > record/validated.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-validated-${{ needs.scope.outputs.tree }}
+          path: record/validated.txt
+          retention-days: 14
+
+  # One result for the whole run: fails if any selected job failed or was cancelled. Skipped
+  # jobs are fine (not needed for this change).
+  result:
+    name: CI result
+    needs: [scope, windows, linux, macos, portal]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+
   release:
     name: Release package (tags only)
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-    needs: [windows, linux, macos]
+    needs: [windows, linux, macos, portal]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
