@@ -37,4 +37,4 @@ version, platform and context. Do not delete entries: the file is the history.
 No maintainers are designated yet. `.github/CODEOWNERS` names who must review changes to this
 file. Code-owner review is only *enforced* where the GitHub plan offers protected branches for the
 repository; on GitHub Free with a private repository it is not (see
-`docs/portal/decision-register.md`, A10), and the review is a documented procedure instead.
+`docs/portal/decision-register.md`, ADR-12), and the review is a documented procedure instead.
