@@ -5,9 +5,11 @@ build the command to run it. It is built from the repository at build time and r
 the browser. It never runs a script, has no backend and sends nothing anywhere.
 
 Status: **prototype** (Overview, Tool Library, tool pages with delivery, Command Builder with
-paste blocks). Not deployed: zero-cost hosting with Entra sign-in is proposed in
-`docs/portal/zero-cost-architecture.md` (decisions: `docs/portal/decision-register.md`). Results Analyzer, Runbooks, Compatibility Matrix and Changelog
-are not built yet (see `docs/portal/remaining-surfaces-audit.md`). Decisions: `ARCHITECTURE.md`;
+paste blocks, Results Analyzer). It runs from disk with no web server, so it can be opened
+from the SharePoint-synchronized folder. Releases are published by `tools/Publish-Portal.ps1`
+(`docs/portal/sharepoint-distribution.md`). Nothing has been published to SharePoint yet.
+Decisions: `docs/portal/decision-register.md`. Runbooks, Compatibility Matrix and Changelog
+are not built yet (see `docs/portal/remaining-surfaces-audit.md`). Earlier decisions: `ARCHITECTURE.md`;
 delivery: `docs/portal/delivery.md`.
 
 ## Local development
@@ -17,7 +19,7 @@ Needs Node 22 (`.nvmrc`), npm, PowerShell 7 (`pwsh`) and git.
 ```bash
 cd portal
 npm ci
-npm run catalog        # extract (pwsh) + build public/catalog.json and public/files/
+npm run catalog        # extract (pwsh) + build public/catalog.json, public/files/, public/data/ (script chunks)
 npm run dev            # http://localhost:5173/IT-Ops-and-Automation/
 ```
 
@@ -28,7 +30,9 @@ npm run check          # catalog, type check, tests, production build
 pwsh -NoProfile -File ../tests/Test-PortalCatalog.ps1   # extractor tests
 ```
 
-`AH_BASE=/ npm run build` builds for a root path (the default base is a project sub-path).
+The build uses relative paths (base `./`) and one classic script, so `dist/` opens from disk
+(`file://`) and from any web host. `npm run check:offline` opens `dist/` from disk in headless
+Chrome and checks it. `AH_BASE` overrides the base for a web host.
 
 ## How the catalog is made
 
@@ -41,7 +45,7 @@ pwsh -NoProfile -File ../tests/Test-PortalCatalog.ps1   # extractor tests
    `catalog/supplement.yml`; validates the result; copies each script byte for byte into
    `public/files/` with its SHA-256. Errors stop the build; warnings are printed.
 
-Generated files (`catalog/.generated/`, `public/catalog.json`, `public/files/`) are not committed.
+Generated files (`catalog/.generated/`, `public/catalog.json`, `public/files/`, `public/packages/`, `public/data/`) are not committed.
 
 ## Adding or changing a script
 
