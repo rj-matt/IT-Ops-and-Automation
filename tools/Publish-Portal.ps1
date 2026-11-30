@@ -73,7 +73,8 @@ function Invoke-Git {
     $ErrorActionPreference = 'Continue'
     $out = & git -C $In @Arguments 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
-    return @($out)
+    # the comma keeps an empty result an (empty) array instead of $null
+    return , @($out)
 }
 
 function Get-Sha256 {
