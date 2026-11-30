@@ -41,15 +41,16 @@ describe('delivery model', () => {
       expect(status(id, 'Windows', 'paste')).toBe('not-applicable');
     }
   });
-  it('paste blocks: verified on Linux, held back on Windows and macOS until hand-tested', () => {
-    expect(status('B5', 'Linux', 'paste')).toBe('supported');
+  it('paste blocks: held back on every platform until hardened and acceptance-tested (decision B3)', () => {
+    expect(status('B5', 'Linux', 'paste')).toBe('pending');
     expect(status('B5', 'Windows', 'paste')).toBe('pending');
     expect(status('B5', 'macOS', 'paste')).toBe('pending');
     const b5w = tool('B5').variants.find((v) => v.platforms.includes('Windows'))!;
     expect(contextsFor(b5w, 'Windows').map((c) => c.id)).not.toContain('paste-windows');
     expect(heldContexts(b5w, 'Windows').map((h) => h.context.id)).toContain('paste-windows');
     const b5l = tool('B5').variants.find((v) => v.platforms.includes('Linux'))!;
-    expect(contextsFor(b5l, 'Linux').map((c) => c.id)).toContain('paste-unix');
+    expect(contextsFor(b5l, 'Linux').map((c) => c.id)).not.toContain('paste-unix');
+    expect(heldContexts(b5l, 'Linux').map((h) => h.context.id)).toContain('paste-unix');
     expect(contextsFor(b5l, 'macOS').map((c) => c.id)).not.toContain('paste-unix');
   });
   it('the builder does not offer RMM where the script refuses it', () => {
