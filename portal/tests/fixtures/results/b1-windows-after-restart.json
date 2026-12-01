@@ -1,0 +1,73 @@
+{
+  "SchemaVersion": "2.0",
+  "CheckId": "B1",
+  "ScriptName": "Get-ClientHealthSnapshot",
+  "Version": "2.1.0",
+  "Platform": "Windows",
+  "OSVersion": "Windows 10 Pro 22H2 (19045)",
+  "Shell": "PowerShell 7.4",
+  "Host": "LT-CONTOSO-022",
+  "User": "CONTOSO\\jdoe",
+  "IsAdmin": false,
+  "RiskLevel": "Read-Only",
+  "Parameters": {},
+  "Timestamp": "2026-11-26T09:30:05+01:00",
+  "EndTime": "2026-11-26T09:30:12+01:00",
+  "Summary": {
+    "PASS": 2,
+    "WARN": 1,
+    "FAIL": 0,
+    "INFO": 1,
+    "SKIPPED": 0,
+    "ERROR": 0
+  },
+  "Findings": [
+    {
+      "Id": "B1.System.Pending-restart",
+      "Category": "System",
+      "Check": "Pending restart",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "LT-CONTOSO-022",
+      "Detail": "No restart pending.",
+      "Recommendation": "",
+      "Evidence": {
+        "Days": 0
+      }
+    },
+    {
+      "Id": "B1.Performance.Memory",
+      "Category": "Performance",
+      "Check": "Memory in use",
+      "Status": "WARN",
+      "Severity": "Medium",
+      "Target": "LT-CONTOSO-022",
+      "Detail": "88 % of 16 GB in use.",
+      "Recommendation": "Close unused programs; check the Performance snapshot (B6).",
+      "Evidence": null
+    },
+    {
+      "Id": "B1.System.Uptime",
+      "Category": "System",
+      "Check": "Uptime",
+      "Status": "INFO",
+      "Severity": "Info",
+      "Target": "LT-CONTOSO-022",
+      "Detail": "Up 0 days 18 hours.",
+      "Recommendation": "",
+      "Evidence": null
+    },
+    {
+      "Id": "B1.Updates.Last-update",
+      "Category": "Updates",
+      "Check": "Last update installed",
+      "Status": "PASS",
+      "Severity": "Info",
+      "Target": "LT-CONTOSO-022",
+      "Detail": "KB5044285 installed 2026-11-12.",
+      "Recommendation": "",
+      "Evidence": null
+    }
+  ],
+  "Data": {}
+}

@@ -52,6 +52,7 @@ check('Command Builder generates a command', squeezed.includes('powershell.exe-N
 
 const analyzer = text(dist, '#/analyzer?samples=1');
 check('Results Analyzer reads the synthetic samples offline', /Synthetic samples/.test(analyzer) && /Pending restart/.test(analyzer) && /Legacy 1\.0/.test(analyzer), analyzer.slice(0, 600));
+check('Results Analyzer summary and before/after comparison render offline', /Need attention/.test(analyzer) && /Partial/.test(analyzer) && /1 of 4 check\(s\) differ in status/.test(analyzer), analyzer.slice(0, 600));
 check('hostile sample text is shown as text', /<script>alert\('x'\)<\/script>/.test(analyzer), analyzer.slice(0, 400));
 
 // a partly synchronized / altered release: work on copies

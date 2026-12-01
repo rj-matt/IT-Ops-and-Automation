@@ -117,5 +117,20 @@ describe('routing and pages', () => {
     expect(container.querySelector('main script, main img, main iframe')).toBeNull();
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
   });
+
+  it('Results Analyzer: summary, partial marker, severity groups, related tools and before/after', async () => {
+    at('#/analyzer');
+    await userEvent.click(screen.getByRole('button', { name: /Load synthetic samples/ }));
+    expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument();
+    expect(screen.getByText('Need attention')).toBeInTheDocument();
+    expect(screen.getAllByText('Partial')).toHaveLength(2); // b3 (not run) and b4 (invalid, findings read)
+    await userEvent.click(screen.getByRole('button', { name: 'By severity' }));
+    expect(screen.getByRole('columnheader', { name: /^High \d+$/ })).toBeInTheDocument();
+    // the only comparable pair: B1 on LT-CONTOSO-022
+    expect(screen.getByText(/1 of 4 check\(s\) differ in status/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /b1-windows-attention\.json/ }));
+    expect(screen.getByRole('link', { name: /Run it again/ })).toHaveAttribute('href', '#/builder/B1');
+    expect(screen.getAllByText('Raw file (text)').length).toBeGreaterThan(0);
+  });
 });
 
