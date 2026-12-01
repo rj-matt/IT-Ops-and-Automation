@@ -17,7 +17,7 @@ const TOP_LEVEL = ['SchemaVersion', 'CheckId', 'ScriptName', 'Version', 'Platfor
 const FINDING_FIELDS = ['Id', 'Category', 'Check', 'Status', 'Severity', 'Target', 'Detail', 'Recommendation', 'Evidence'];
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 
-export const LIMITS = { fileBytes: 5 * 1024 * 1024, totalBytes: 25 * 1024 * 1024, files: 50, tableRows: 200 };
+export const LIMITS = { fileBytes: 5 * 1024 * 1024, totalBytes: 25 * 1024 * 1024, files: 50, tableRows: 200, rawChars: 300_000, evidenceChars: 10_000 };
 
 export type Status = (typeof STATUSES)[number];
 export type Verdict = 'PASS' | 'FAIL' | 'LEGACY';
@@ -31,6 +31,8 @@ export interface Finding {
   target: string;
   detail: string;
   recommendation: string;
+  /** the Evidence object as indented JSON text (capped), or null */
+  evidence: string | null;
   /** names of fields in the finding that schema 2.0 does not define */
   unknownFields: string[];
 }
@@ -53,6 +55,9 @@ export interface ResultFile {
   tables: { name: string; columns: string[]; rows: string[][]; total: number }[];
   /** findings that did not run (SKIPPED / ERROR): the result is incomplete for those checks */
   notRun: number;
+  /** the file's text (capped at LIMITS.rawChars), for the raw view; shown as text only */
+  raw: string;
+  rawTruncated: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -71,6 +76,12 @@ function rawString(json: string, name: string): string | null {
 }
 
 /** A cell of a data table as text, whatever the file contains. */
+function evidenceText(v: unknown): string {
+  let t: string;
+  try { t = JSON.stringify(v, null, 2) ?? ''; } catch { t = '[unreadable]'; }
+  return t.length > LIMITS.evidenceChars ? t.slice(0, LIMITS.evidenceChars) + '\n...' : t;
+}
+
 function cell(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (isStr(v)) return v;
@@ -79,7 +90,7 @@ function cell(v: unknown): string {
 }
 
 function empty(name: string, bytes: number): ResultFile {
-  return { name, bytes, verdict: 'FAIL', unreadable: true, errors: [], warnings: [], meta: { parameters: [] }, findings: [], tables: [], notRun: 0 };
+  return { name, bytes, verdict: 'FAIL', unreadable: true, errors: [], warnings: [], meta: { parameters: [] }, findings: [], tables: [], notRun: 0, raw: '', rawTruncated: false };
 }
 
 /** Validate and read one result file. `text` is the file content; it is never evaluated. */
@@ -90,6 +101,8 @@ export function analyzeResult(name: string, text: string, bytes = text.length): 
     return r;
   }
   const raw = text.replace(/^﻿/, '');
+  r.raw = raw.length > LIMITS.rawChars ? raw.slice(0, LIMITS.rawChars) : raw;
+  r.rawTruncated = raw.length > LIMITS.rawChars;
   let data: unknown;
   try {
     data = JSON.parse(raw);
@@ -185,6 +198,7 @@ function readParts(r: ResultFile, d: Obj) {
     r.findings.push({
       id: cell(f.Id), category: cell(f.Category), check: cell(f.Check), status, severity: cell(f.Severity), target: cell(f.Target),
       detail: cell(f.Detail), recommendation: cell(f.Recommendation),
+      evidence: f.Evidence === null || f.Evidence === undefined ? null : evidenceText(f.Evidence),
       unknownFields: Object.keys(f).filter((k) => !FINDING_FIELDS.includes(k)),
     });
   }
@@ -207,4 +221,107 @@ export function ticketText(files: ResultFile[]): string {
     for (const x of attention) lines.push(`  ${x.status} ${x.check}${x.target ? ` (${x.target})` : ''}: ${x.detail}${x.recommendation ? ` -> ${x.recommendation}` : ''}`);
   }
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Overall summary and before/after comparison. Both only restate what the files contain: counts
+// of statuses and severities, and status changes of findings with the same Id. No conclusion is
+// drawn beyond that.
+
+export const SEVERITY_ORDER = ['Critical', 'High', 'Medium', 'Low', 'Info'] as const;
+
+export interface Overview {
+  files: number;
+  valid: number; legacy: number; invalid: number; unreadable: number;
+  devices: number;
+  byStatus: Record<string, number>;
+  bySeverity: Record<string, number>;
+  /** FAIL, ERROR or WARN findings */
+  attention: number;
+  /** files with checks that did not run, or that failed validation but whose findings were partly read */
+  partialFiles: number;
+}
+
+export function severityKey(s: string): string {
+  return (SEVERITY_ORDER as readonly string[]).find((x) => x.toLowerCase() === s.toLowerCase()) ?? 'Other';
+}
+
+export function overview(files: ResultFile[]): Overview {
+  const byStatus: Record<string, number> = {};
+  const bySeverity: Record<string, number> = {};
+  for (const f of files) for (const x of f.findings) {
+    byStatus[x.status] = (byStatus[x.status] ?? 0) + 1;
+    const sev = severityKey(x.severity);
+    bySeverity[sev] = (bySeverity[sev] ?? 0) + 1;
+  }
+  return {
+    files: files.length,
+    valid: files.filter((f) => !f.unreadable && f.verdict === 'PASS').length,
+    legacy: files.filter((f) => f.verdict === 'LEGACY').length,
+    invalid: files.filter((f) => !f.unreadable && f.verdict === 'FAIL').length,
+    unreadable: files.filter((f) => f.unreadable).length,
+    devices: new Set(files.map((f) => f.meta.host?.toLowerCase()).filter(Boolean)).size,
+    byStatus, bySeverity,
+    attention: (byStatus.FAIL ?? 0) + (byStatus.ERROR ?? 0) + (byStatus.WARN ?? 0),
+    partialFiles: files.filter((f) => isPartial(f)).length,
+  };
+}
+
+/** A result is partial when some checks did not run, or the file failed validation but findings could still be read. */
+export function isPartial(f: ResultFile): boolean {
+  return !f.unreadable && (f.notRun > 0 || (f.verdict === 'FAIL' && f.findings.length > 0));
+}
+
+/** Two results can be compared when both are readable schema 2.0 results of the same tool on the same device. */
+export function comparable(a: ResultFile, b: ResultFile): boolean {
+  return a !== b && !a.unreadable && !b.unreadable && a.verdict !== 'LEGACY' && b.verdict !== 'LEGACY'
+    && !!a.meta.checkId && a.meta.checkId === b.meta.checkId
+    && !!a.meta.host && a.meta.host.toLowerCase() === (b.meta.host ?? '').toLowerCase();
+}
+
+export interface ComparisonRow {
+  id: string;
+  check: string;
+  before: string | null;
+  after: string | null;
+  kind: 'changed' | 'same' | 'new' | 'gone';
+  detailBefore: string;
+  detailAfter: string;
+}
+
+export interface Comparison {
+  before: ResultFile;
+  after: ResultFile;
+  rows: ComparisonRow[];
+  /** facts that limit the comparison (different script versions, parameters, invalid files) */
+  caveats: string[];
+}
+
+/** Orders the two by Timestamp and pairs findings by Id. Reports status changes only. */
+export function compareResults(x: ResultFile, y: ResultFile): Comparison {
+  const t = (f: ResultFile) => Date.parse(f.meta.timestamp ?? '') || 0;
+  const [before, after] = t(x) <= t(y) ? [x, y] : [y, x];
+  const caveats: string[] = [];
+  if (t(before) === 0 || t(after) === 0) caveats.push('A timestamp is missing or unreadable: the order of the two may be wrong.');
+  if (before.meta.version !== after.meta.version) caveats.push(`Different script versions (${before.meta.version ?? '?'} and ${after.meta.version ?? '?'}): checks may have changed between them.`);
+  const params = (f: ResultFile) => f.meta.parameters.map(([k, v]) => `${k}=${v}`).sort().join(' ');
+  if (params(before) !== params(after)) caveats.push('Run with different options: some differences may come from that.');
+  for (const f of [before, after]) {
+    if (f.verdict === 'FAIL') caveats.push(`${f.name} did not pass schema validation: the comparison uses what could be read.`);
+    if (f.findings.some((z) => !z.id)) caveats.push(`${f.name} has findings without an Id: they are not compared.`);
+  }
+  const index = (f: ResultFile) => new Map(f.findings.filter((z) => z.id).map((z) => [z.id, z]));
+  const b = index(before), a = index(after);
+  const rows: ComparisonRow[] = [];
+  for (const id of new Set([...b.keys(), ...a.keys()])) {
+    const p = b.get(id), q = a.get(id);
+    rows.push({
+      id, check: (q ?? p)!.check, before: p?.status ?? null, after: q?.status ?? null,
+      kind: !p ? 'new' : !q ? 'gone' : p.status !== q.status ? 'changed' : 'same',
+      detailBefore: p?.detail ?? '', detailAfter: q?.detail ?? '',
+    });
+  }
+  const rank = { changed: 0, new: 1, gone: 2, same: 3 };
+  rows.sort((m, n) => rank[m.kind] - rank[n.kind] || m.id.localeCompare(n.id));
+  return { before, after, rows, caveats };
 }

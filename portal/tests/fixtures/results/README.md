@@ -10,6 +10,7 @@ real results. Host and user names use `CONTOSO`, and the values are made up. The
 | File | Case |
 |---|---|
 | `b5-windows-valid.json`, `b1-windows-attention.json` | Valid; findings that need attention |
+| `b1-windows-after-restart.json` | Valid; a later run of B1 on the same device as `b1-windows-attention.json`, for the before/after comparison |
 | `a1-macos-unknown-fields.json` | Valid, with an unknown top-level field and an unknown finding field |
 | `b3-linux-partial-run.json` | Valid, but some checks were SKIPPED or ended in ERROR (incomplete run) |
 | `b2-hostile-strings.json` | Valid, with markup, script and link text that must be shown as plain text |

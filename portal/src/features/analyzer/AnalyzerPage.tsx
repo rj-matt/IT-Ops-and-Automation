@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronRight, FileJson, FlaskConical, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, ChevronDown, ChevronRight, FileJson, FlaskConical, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useLoadedCatalog } from '../../app/catalog';
 import { Page, PageHeader, Section, EmptyState } from '../../components/PageHeader';
 import { StatusBadge } from '../../components/badges';
@@ -8,7 +8,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { CopyButton } from '../../components/CodeBlock';
-import { analyzeResult, LIMITS, STATUSES, ticketText, type ResultFile } from '../../lib/results';
+import { analyzeResult, comparable, compareResults, isPartial, LIMITS, overview, SEVERITY_ORDER, severityKey, STATUSES, ticketText, type ResultFile } from '../../lib/results';
+import type { Catalog } from '../../types/catalog';
 import { cn } from '../../lib/utils';
 
 // Synthetic samples for demonstrations (tests/fixtures/results; invented data, labelled as such).
@@ -30,6 +31,8 @@ export function AnalyzerPage() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [group, setGroup] = useState<'status' | 'severity'>('status');
+  const [pair, setPair] = useState(0);
   const input = useRef<HTMLInputElement>(null);
 
   const readFiles = async (list: FileList | File[]) => {
@@ -63,12 +66,13 @@ export function AnalyzerPage() {
       .filter(({ f, x }) => !needle || [x.check, x.detail, x.target, x.recommendation, f.meta.host, f.meta.checkId, x.category].some((v) => (v ?? '').toLowerCase().includes(needle)))
       .sort((a, b) => ORDER[a.x.status] - ORDER[b.x.status]);
   }, [state.files, show, q]);
-  const counts = useMemo(() => {
-    const n: Record<string, number> = {};
-    for (const f of state.files) for (const x of f.findings) n[x.status] = (n[x.status] ?? 0) + 1;
-    return n;
-  }, [state.files]);
-  const hosts = new Set(state.files.map((f) => f.meta.host).filter(Boolean)).size;
+  const ov = useMemo(() => overview(state.files), [state.files]);
+  const counts = ov.byStatus;
+  const pairs = useMemo(() => state.files.flatMap((a, i) => state.files.slice(i + 1).filter((b) => comparable(a, b)).map((b) => [a, b] as const)), [state.files]);
+  const groups = useMemo(() => {
+    if (group === 'status') return [{ key: '', rows }];
+    return [...SEVERITY_ORDER, 'Other'].map((k) => ({ key: k, rows: rows.filter(({ x }) => severityKey(x.severity) === k) })).filter((g) => g.rows.length);
+  }, [rows, group]);
 
   return (
     <>
@@ -103,11 +107,22 @@ export function AnalyzerPage() {
           <div className="mt-8"><EmptyState title="No results open">Choose one or more result files, or load the synthetic samples to see how the analyzer works.</EmptyState></div>
         ) : (
           <>
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[12px] text-fg-3">
-              <span>{state.files.length} file(s)</span><span>{hosts} device(s)</span>
-              {STATUSES.map((s) => <span key={s}>{s} {counts[s] ?? 0}</span>)}
-              {counts.UNKNOWN ? <span className="text-warn">unknown status {counts.UNKNOWN}</span> : null}
-            </div>
+            <Section size="sm" className="mt-6" title="Summary">
+              <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+                <Stat label="Files" value={ov.files}
+                  sub={[`${ov.valid} valid`, ov.legacy && `${ov.legacy} legacy`, ov.invalid && `${ov.invalid} invalid`, ov.unreadable && `${ov.unreadable} unreadable`].filter(Boolean).join(' · ')}
+                  tone={ov.invalid || ov.unreadable ? 'fail' : undefined} />
+                <Stat label="Devices" value={ov.devices} sub={ov.partialFiles ? `${ov.partialFiles} partial result(s)` : 'no partial results'} tone={ov.partialFiles ? 'warn' : undefined} />
+                <Stat label="Need attention" value={ov.attention} sub={`FAIL ${counts.FAIL ?? 0} · ERROR ${counts.ERROR ?? 0} · WARN ${counts.WARN ?? 0}`} tone={ov.attention ? 'fail' : undefined} />
+                <Stat label="Other findings" value={(counts.PASS ?? 0) + (counts.INFO ?? 0) + (counts.SKIPPED ?? 0) + (counts.UNKNOWN ?? 0)}
+                  sub={`PASS ${counts.PASS ?? 0} · INFO ${counts.INFO ?? 0} · SKIPPED ${counts.SKIPPED ?? 0} · unknown ${counts.UNKNOWN ?? 0}`} tone={counts.UNKNOWN ? 'warn' : undefined} />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11.5px] text-fg-3">
+                <span>By severity:</span>
+                {[...SEVERITY_ORDER, 'Other'].filter((k) => ov.bySeverity[k]).map((k) => <span key={k}>{k} {ov.bySeverity[k]}</span>)}
+              </div>
+              <p className="mt-2 text-[12px] text-fg-3">Counts of what the files report, nothing more. Severity is the script's own rating. A partial result has checks that did not run, or failed schema validation but still had findings that could be read.</p>
+            </Section>
 
             <Section size="sm" className="mt-6" title="Files">
               <div className="divide-y divide-line border-y border-line">
@@ -121,12 +136,12 @@ export function AnalyzerPage() {
                         className="grid w-full grid-cols-[18px_96px_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 px-2 py-2.5 text-left text-[13px] hover:bg-hover max-md:grid-cols-[18px_96px_minmax(0,1fr)]">
                         {expanded ? <ChevronDown className="size-4 text-fg-3" /> : <ChevronRight className="size-4 text-fg-3" />}
                         <Badge tone={v.tone}>{v.label}</Badge>
-                        <span className="min-w-0 truncate font-mono text-[12px] text-fg">{f.name}</span>
+                        <span className="flex min-w-0 items-center gap-2"><span className="truncate font-mono text-[12px] text-fg">{f.name}</span>{isPartial(f) && <Badge tone="warn">Partial</Badge>}</span>
                         <span className="min-w-0 truncate text-fg-2 max-md:hidden">{f.meta.checkId ?? '?'}{toolName(f.meta.checkId) ? ` · ${toolName(f.meta.checkId)}` : ''}</span>
                         <span className="min-w-0 truncate text-fg-2 max-md:hidden">{f.meta.host ?? 'unknown host'} · {f.meta.platform ?? '?'}</span>
-                        <span className="whitespace-nowrap font-mono text-[11.5px] text-fg-3 max-md:hidden">{f.findings.length} findings{f.notRun ? ` · ${f.notRun} not run` : ''}</span>
+                        <span className="whitespace-nowrap font-mono text-[11.5px] text-fg-3 max-md:hidden" title="passed · failed (FAIL, ERROR) · skipped · unknown status">{fileCounts(f)}</span>
                       </button>
-                      {expanded && <FileDetail f={f} />}
+                      {expanded && <FileDetail f={f} catalog={c} />}
                     </div>
                   );
                 })}
@@ -144,6 +159,12 @@ export function AnalyzerPage() {
                     </button>
                   );
                 })}
+                <div role="group" aria-label="Group findings" className="ml-3 flex overflow-hidden rounded-sm border border-line-strong">
+                  {(['status', 'severity'] as const).map((g) => (
+                    <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}
+                      className={cn('h-7 px-2.5 text-[12px]', group === g ? 'bg-blue-soft text-fg' : 'text-fg-3 hover:text-fg-2')}>By {g}</button>
+                  ))}
+                </div>
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter findings" aria-label="Filter findings" className="ml-auto h-8 w-[240px] max-sm:w-full" />
               </div>
               {rows.length === 0 ? <p className="text-[13px] text-fg-3">No findings match.</p> : (
@@ -152,27 +173,100 @@ export function AnalyzerPage() {
                     <thead><tr className="border-b border-line text-left">
                       {['Status', 'Device', 'Tool', 'Check', 'Detail', 'What to do'].map((h) => <th key={h} className="ah-label px-2 py-2 font-normal">{h}</th>)}
                     </tr></thead>
-                    <tbody>
-                      {rows.slice(0, 1000).map(({ f, x }, i) => (
+                    {groups.map((g) => (
+                    <tbody key={g.key}>
+                      {g.key && <tr><th colSpan={6} className="bg-surface px-2 py-1.5 text-left text-[12px] font-medium text-fg">{g.key} <span className="font-mono font-normal text-fg-3">{g.rows.length}</span></th></tr>}
+                      {g.rows.slice(0, 1000).map(({ f, x }, i) => (
                         <tr key={i} className="border-b border-line align-top last:border-0">
                           <td className="px-2 py-2">{x.status === 'UNKNOWN' ? <Badge tone="warn">unknown</Badge> : <StatusBadge status={x.status} />}<div className="mt-1 text-[11px] text-fg-3">{x.severity}</div></td>
                           <td className="px-2 py-2 text-fg-2">{f.meta.host ?? '?'}</td>
                           <td className="px-2 py-2 font-mono text-[12px] text-fg-2">{f.meta.checkId ?? '?'}</td>
                           <td className="max-w-[220px] px-2 py-2 text-fg">{x.check}{x.target && x.target !== f.meta.host ? <div className="text-[12px] text-fg-3">{x.target}</div> : null}</td>
-                          <td className="max-w-[420px] px-2 py-2 text-fg-2"><Clamp text={x.detail} /></td>
+                          <td className="max-w-[420px] px-2 py-2 text-fg-2"><Clamp text={x.detail} />{x.evidence !== null && <TextBlock summary="Evidence" text={x.evidence} />}</td>
                           <td className="max-w-[320px] px-2 py-2 text-fg-2"><Clamp text={x.recommendation} /></td>
                         </tr>
                       ))}
                     </tbody>
+                    ))}
                   </table>
                   {rows.length > 1000 && <p className="mt-2 text-[12px] text-fg-3">Showing the first 1,000 of {rows.length} findings; filter to narrow them down.</p>}
                 </div>
               )}
             </Section>
+
+            <Section size="sm" className="mt-9" title="Before and after">
+              {pairs.length === 0 ? (
+                <p className="text-[13px] text-fg-3">Open two schema 2.0 results of the same tool from the same device to compare them.</p>
+              ) : (() => {
+                const [a, b] = pairs[Math.min(pair, pairs.length - 1)];
+                const cmp = compareResults(a, b);
+                const changed = cmp.rows.filter((r) => r.kind !== 'same');
+                return (
+                  <>
+                    {pairs.length > 1 && (
+                      <select aria-label="Results to compare" value={Math.min(pair, pairs.length - 1)} onChange={(e) => setPair(Number(e.target.value))}
+                        className="mb-3 h-8 rounded-sm border border-line-strong bg-bg px-2 text-[13px]">
+                        {pairs.map(([x, y], i) => <option key={i} value={i}>{x.meta.checkId} on {x.meta.host}: {x.name} and {y.name}</option>)}
+                      </select>
+                    )}
+                    <p className="text-[13px] text-fg-2">
+                      {cmp.before.meta.checkId} on {cmp.before.meta.host}: <span className="font-mono text-[12px]">{cmp.before.name}</span> ({cmp.before.meta.timestamp ?? '?'}) then{' '}
+                      <span className="font-mono text-[12px]">{cmp.after.name}</span> ({cmp.after.meta.timestamp ?? '?'}). {changed.length} of {cmp.rows.length} check(s) differ in status.
+                    </p>
+                    {cmp.caveats.map((t) => <p key={t} role="note" className="mt-1 text-[12.5px] text-warn">{t}</p>)}
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-[13px]">
+                        <thead><tr className="border-b border-line text-left">{['Check', 'Before', 'After', 'Detail before', 'Detail after'].map((h) => <th key={h} className="ah-label px-2 py-2 font-normal">{h}</th>)}</tr></thead>
+                        <tbody>
+                          {cmp.rows.map((r) => (
+                            <tr key={r.id} className={cn('border-b border-line align-top last:border-0', r.kind === 'same' && 'text-fg-3')}>
+                              <td className="px-2 py-2">{r.check}<div className="font-mono text-[11px] text-fg-3">{r.id}{r.kind === 'new' ? ' · only after' : r.kind === 'gone' ? ' · only before' : ''}</div></td>
+                              <td className="px-2 py-2">{r.before ? <StatusBadge status={r.before} /> : '–'}</td>
+                              <td className="px-2 py-2">{r.after ? <StatusBadge status={r.after} /> : '–'}</td>
+                              <td className="max-w-[320px] px-2 py-2"><Clamp text={r.detailBefore} /></td>
+                              <td className="max-w-[320px] px-2 py-2"><Clamp text={r.detailAfter} /></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="mt-2 text-[12px] text-fg-3">Shows status changes of checks with the same Id. It does not say why a status changed.</p>
+                  </>
+                );
+              })()}
+            </Section>
           </>
         )}
       </Page>
     </>
+  );
+}
+
+function Stat({ label, value, sub, tone }: { label: string; value: number; sub: string; tone?: 'fail' | 'warn' }) {
+  return (
+    <div className="bg-bg px-4 py-3">
+      <div className="ah-label text-fg-3">{label}</div>
+      <div className={cn('mt-0.5 font-mono text-[22px] leading-tight', tone === 'fail' ? 'text-fail' : tone === 'warn' ? 'text-warn' : 'text-fg')}>{value}</div>
+      <div className="mt-0.5 text-[11.5px] text-fg-3">{sub}</div>
+    </div>
+  );
+}
+
+function fileCounts(f: ResultFile): string {
+  const n = (s: string) => f.findings.filter((x) => x.status === s).length;
+  return `${n('PASS')} passed · ${n('FAIL') + n('ERROR')} failed · ${n('SKIPPED')} skipped · ${n('UNKNOWN')} unknown`;
+}
+
+function TextBlock({ summary, text, truncated }: { summary: string; text: string; truncated?: boolean }) {
+  return (
+    <details className="mt-1">
+      <summary className="cursor-pointer text-[12px] text-fg-3 hover:text-fg-2">{summary}</summary>
+      <div className="mt-1 flex items-start gap-2">
+        <pre className="max-h-[320px] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-bg p-2 font-mono text-[11.5px] text-fg-2">{text}</pre>
+        <CopyButton text={text} label="Copy" />
+      </div>
+      {truncated && <p className="text-[11.5px] text-warn">Cut off at {LIMITS.rawChars.toLocaleString()} characters: open the file itself for the rest.</p>}
+    </details>
   );
 }
 
@@ -182,8 +276,10 @@ function Clamp({ text }: { text: string }) {
   return <span className="whitespace-pre-wrap break-words">{text.slice(0, 400)}… <button type="button" className="text-blue-text hover:underline" onClick={() => setAll(true)}>more</button></span>;
 }
 
-function FileDetail({ f }: { f: ResultFile }) {
+function FileDetail({ f, catalog }: { f: ResultFile; catalog: Catalog }) {
   const m = f.meta;
+  const tool = m.checkId ? catalog.tools.find((t) => t.id === m.checkId) : undefined;
+  const drafts = m.checkId ? catalog.symptoms.filter((s) => s.steps.some((st) => st.tool === m.checkId)) : [];
   const unknown = [...new Set(f.findings.flatMap((x) => x.unknownFields))];
   return (
     <div className="space-y-4 bg-surface px-9 py-4 text-[12.5px]">
@@ -214,6 +310,21 @@ function FileDetail({ f }: { f: ResultFile }) {
         </dl>
       )}
       {f.notRun > 0 && <p className="text-warn">{f.notRun} check(s) did not run (SKIPPED or ERROR): this result is incomplete for those checks.</p>}
+      {(tool || drafts.length > 0) && (
+        <div>
+          <div className="ah-label mb-1 text-fg-3">Related</div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {tool && <Link to={`/tools/${tool.id}`} className="inline-flex items-center gap-1 text-blue-text hover:underline">{tool.id} · {tool.displayName}<ArrowRight className="size-3" /></Link>}
+            {tool && <Link to={`/builder/${tool.id}`} className="inline-flex items-center gap-1 text-blue-text hover:underline">Run it again (Command Builder)<ArrowRight className="size-3" /></Link>}
+          </div>
+          {drafts.length > 0 && (
+            <p className="mt-1 text-fg-3">
+              <Badge tone="warn">Draft</Badge> Unreviewed workflows that use this tool: {drafts.map((d) => d.title).join('; ')}.
+            </p>
+          )}
+        </div>
+      )}
+      {f.raw && <TextBlock summary="Raw file (text)" text={f.raw} truncated={f.rawTruncated} />}
       {f.tables.map((t) => (
         <details key={t.name}>
           <summary className="cursor-pointer text-fg-2">Data: {t.name} <span className="font-mono text-fg-3">({t.total} rows{t.total > t.rows.length ? `, first ${t.rows.length} shown` : ''})</span></summary>
