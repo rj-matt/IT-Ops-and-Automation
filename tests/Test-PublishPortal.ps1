@@ -17,7 +17,7 @@
     Risk Level    : Read-Only -- writes only to a temporary folder it removes
     Prerequisites : PowerShell 7, git (the test makes its own throwaway repository)
     Exit code     : 0 all passed, 1 any failure
-    Version       : 1.0.1
+    Version       : 1.1.0
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
@@ -45,8 +45,8 @@ function Get-Hex { param([byte[]]$Bytes) return [System.BitConverter]::ToString(
 
 function Build-SyntheticDist {
     <# A minimal build of the shape the portal produces. Files: path -> text. #>
-    param([string]$Commit, [hashtable]$Files, [string]$IdSuffix = '')
-    $dir = Join-Path $work ('dist-{0}{1}' -f $Commit.Substring(0, 7), $IdSuffix)
+    param([string]$Commit, [hashtable]$Files, [string]$IdSuffix = '', [object[]]$Symptoms = @(), [string]$DirSuffix = '')
+    $dir = Join-Path $work ('dist-{0}{1}{2}' -f $Commit.Substring(0, 7), $IdSuffix, $DirSuffix)
     $null = New-Item -ItemType Directory -Path (Join-Path $dir 'data/f') -Force
     $id = '2026.11.30-{0}{1}' -f $Commit.Substring(0, 7), $IdSuffix
     $index = @{}
@@ -62,7 +62,7 @@ function Build-SyntheticDist {
         $ver = [regex]::Match($Files[$p], 'Version (\d+\.\d+\.\d+)').Groups[1].Value
         $variants += [ordered]@{ path = $p; version = $ver; sha256 = $sha }
     }
-    $catalog = [ordered]@{ schemaVersion = 1; release = [ordered]@{ id = $id; commit = $Commit; dirty = $false; signed = $false }; files = $index; tools = @([ordered]@{ id = 'T1'; variants = $variants }) }
+    $catalog = [ordered]@{ schemaVersion = 1; release = [ordered]@{ id = $id; commit = $Commit; dirty = $false; signed = $false }; files = $index; tools = @([ordered]@{ id = 'T1'; variants = $variants }); symptoms = @($Symptoms) }
     $catalogText = $catalog | ConvertTo-Json -Depth 8 -Compress
     [System.IO.File]::WriteAllText((Join-Path $dir 'data/catalog.css'), ':root{--ah-catalog:"' + [Convert]::ToBase64String($utf8.GetBytes($catalogText)) + "`"}`n", $utf8)
     $record = [ordered]@{ id = $id; commit = $Commit; dirty = $false; signed = $false; catalog = [ordered]@{ file = 'data/catalog.css'; sha256 = (Get-Hex $utf8.GetBytes($catalogText)) } } | ConvertTo-Json -Compress
@@ -174,6 +174,9 @@ try {
     Assert-True 'refuses a build from uncommitted changes' ($r.Code -eq 1 -and $r.Out -match 'uncommitted') $r.Out
     $r = Invoke-Publish @('-Ref', $c[1], '-FromDist', $b.Dir)
     Assert-True 'refuses a build of another commit' ($r.Code -eq 1 -and $r.Out -match 'the build is of commit') $r.Out
+    $dr = Build-SyntheticDist -Commit $c[0] -Files @{ 'a/A.ps1' = "# Version 1.0.0`n" } -DirSuffix '-drafts' -Symptoms @([ordered]@{ id = 'w'; reviewed = $false })
+    $r = Invoke-Publish @('-Ref', $c[0], '-FromDist', $dr.Dir)
+    Assert-True 'refuses a build that includes draft workflows' ($r.Code -eq 1 -and $r.Out -match 'unreviewed \(draft\) workflow') $r.Out
     $r = & pwsh -NoProfile -NonInteractive -File $publish -Destination (Join-Path $fake 'tools') -Verify 2>&1
     Assert-True 'refuses a destination inside a Git working copy' ($LASTEXITCODE -eq 1 -and (@($r) -join ' ') -match 'inside a Git working copy')
     $before = (Get-ChildItem -LiteralPath $dest -Recurse -File | Measure-Object).Count

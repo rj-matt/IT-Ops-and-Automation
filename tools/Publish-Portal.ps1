@@ -12,6 +12,8 @@
       1. Builds -Ref (default HEAD) in a temporary clean Git worktree, never the working copy,
          with "npm ci" and "npm run check" (catalog, typecheck, tests, build, file:// check).
          -FromDist uses a build that already passed those checks for exactly that commit.
+         Draft (unreviewed) diagnostic workflows are never published: AH_INCLUDE_DRAFTS is
+         cleared for the build, and a build whose catalog contains drafts is refused.
       2. Copies it to releases\<release>.partial, compares every file with the build, adds
          release.json, RELEASE-NOTES.md (changes since the current release, from the catalogs
          and Git) and MANIFEST.sha256 (every file), then renames it to releases\<release>.
@@ -82,7 +84,7 @@
     Risk Level    : Safe -- writes only inside -Destination (releases\, Scripts\, current.css, launcher, README.txt) and a temporary worktree; -Revoke and pruning delete release folders there (regenerable from Git)
     Prerequisites : PowerShell 7, git; Node.js 22 unless -FromDist or not publishing
     Exit code     : 0 done (or nothing to change), 1 refused, failed or (with -Verify) not intact
-    Version       : 1.1.1
+    Version       : 1.2.0
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Verify', Justification = 'Selects the Verify parameter set; read through $PSCmdlet.ParameterSetName.')]
@@ -531,6 +533,8 @@ try {
         try {
             & npm ci --no-audit --no-fund
             if ($LASTEXITCODE -ne 0) { Exit-Publish 'npm ci failed' }
+            # published releases never carry unreviewed workflows, whatever this shell has set
+            Remove-Item -Path Env:AH_INCLUDE_DRAFTS -ErrorAction SilentlyContinue
             & npm run check
             if ($LASTEXITCODE -ne 0) { Exit-Publish 'npm run check failed: nothing was published' }
         }
@@ -543,6 +547,8 @@ try {
     $id = [string]$built.Record.id
     if ($id -notmatch $idPattern) { Exit-Publish ('release "{0}" was built from uncommitted changes or has an unexpected name' -f $id) }
     if ($built.Record.commit -ne $commit) { Exit-Publish ('the build is of commit {0}, not {1}' -f $built.Record.commit, $commit) }
+    $drafts = @($built.Catalog['symptoms'] | Where-Object { $_ -and -not $_['reviewed'] })
+    if ($drafts.Count) { Exit-Publish ('the build includes {0} unreviewed (draft) workflow(s); build without AH_INCLUDE_DRAFTS' -f $drafts.Count) }
 
     $state = Read-State $current
     if ($state.revoked | Where-Object { $_.release -eq $id }) { Exit-Publish ('{0} was revoked; publish a new commit instead' -f $id) }
