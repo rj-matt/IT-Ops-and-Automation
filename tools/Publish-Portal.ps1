@@ -82,7 +82,7 @@
     Risk Level    : Safe -- writes only inside -Destination (releases\, Scripts\, current.css, launcher, README.txt) and a temporary worktree; -Revoke and pruning delete release folders there (regenerable from Git)
     Prerequisites : PowerShell 7, git; Node.js 22 unless -FromDist or not publishing
     Exit code     : 0 done (or nothing to change), 1 refused, failed or (with -Verify) not intact
-    Version       : 1.1.0
+    Version       : 1.1.1
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Verify', Justification = 'Selects the Verify parameter set; read through $PSCmdlet.ParameterSetName.')]
@@ -276,7 +276,7 @@ Operational approval for customer use is shown in Automation Hub (Not approved f
 unless stated there).
 "@
     Write-TextFile -Path (Join-Path $Mirror 'RELEASE.txt') -Text $readme
-    Write-Host ('Scripts\: {0} file(s) updated, {1} removed{2}' -f $changed, $removed, $(if ($unknown.Count) { '; not managed by this script, left alone: ' + ($unknown -join ', ') } else { '' }))
+    Write-Host ('Scripts folder: {0} file(s) updated, {1} removed{2}' -f $changed, $removed, $(if ($unknown.Count) { '; not managed by this script, left alone: ' + ($unknown -join ', ') } else { '' }))
 }
 
 function Write-Launcher {
@@ -469,8 +469,8 @@ if ($PSCmdlet.ParameterSetName -eq 'Verify') {
         $have = Get-FileTable $mirror
         $diff = @($want.Keys | Where-Object { $have[$_] -ne $want[$_] })
         $rel = if (Test-Path -LiteralPath (Join-Path $mirror 'RELEASE.txt')) { [regex]::Match([System.IO.File]::ReadAllText((Join-Path $mirror 'RELEASE.txt')), 'release (\S+)').Groups[1].Value } else { '' }
-        if ($diff.Count -or $rel -ne $state.release) { Write-Host ('  Scripts\ does not match the current release ({0} file(s) differ; RELEASE.txt names {1})' -f $diff.Count, $rel) -ForegroundColor Red; $bad = $true }
-        else { Write-Host ('  OK         Scripts\ matches {0}' -f $state.release) -ForegroundColor Green }
+        if ($diff.Count -or $rel -ne $state.release) { Write-Host ('  Scripts folder does not match the current release ({0} file(s) differ; RELEASE.txt names {1})' -f $diff.Count, $rel) -ForegroundColor Red; $bad = $true }
+        else { Write-Host ('  OK         Scripts folder matches {0}' -f $state.release) -ForegroundColor Green }
     }
     if ($bad) { exit 1 }
     exit 0
