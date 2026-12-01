@@ -96,4 +96,27 @@ describe('generated catalog (the real repository)', () => {
     const text = JSON.stringify(catalog.recentChanges);
     expect(text).not.toMatch(/@[a-z0-9-]+\.[a-z]{2,}/i);
   });
+
+  it('workflows come from docs/workflows; drafts only when the build asked for them', () => {
+    const p = catalog.workflowPolicy;
+    expect(p.total).toBeGreaterThan(0);
+    expect(catalog.symptoms.length + p.draftsExcluded).toBe(p.total);
+    if (!p.draftsIncluded) expect(catalog.symptoms.every((w) => w.reviewed)).toBe(true);
+    for (const w of catalog.symptoms) {
+      expect(w.source).toBe(`docs/workflows/${w.id}.md`);
+      if (w.reviewed) { expect(w.reviewedBy).toBeTruthy(); expect(w.reviewedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/); }
+      for (const st of w.steps) expect(catalog.tools.some((t) => t.id === st.tool)).toBe(true);
+    }
+  });
+
+  it('script version history comes from git and ends at the current version', () => {
+    for (const t of catalog.tools) for (const v of t.variants) {
+      expect(v.versionHistory.length, v.path).toBeGreaterThan(0);
+      expect(v.versionHistory.at(-1)!.version, v.path).toBe(v.version);
+      for (const e of v.versionHistory) expect(e.commit).toMatch(/^[0-9a-f]{40}$/);
+    }
+    // B5 was added in November 2026; its history must not borrow an older script's versions
+    const b5 = catalog.tools.find((t) => t.id === 'B5')!.variants.find((v) => v.language === 'powershell')!;
+    expect(b5.versionHistory[0].version).toBe('1.0.0');
+  });
 });
