@@ -3,7 +3,8 @@
 //   README.md                                   (Script Catalog table, runbook sections)
 //   docs/toolkit-review/final-summary.md        (validation status, hand tests)
 //   git history                                 (last change per script, recent changes, tags)
-//   portal/catalog/supplement.yml               (display names, symptoms, traffic, limits)
+//   portal/catalog/supplement.yml               (display names, traffic, limits)
+//   docs/workflows/*.md                         (diagnostic workflows; drafts only with AH_INCLUDE_DRAFTS=1)
 //   docs/operations/approvals.yml               (operational approval, schema-checked)
 // and copies every active script (byte for byte) and the data files it reads into public/files/.
 //
@@ -22,7 +23,7 @@ import { checkApprovals, parseApprovals, resolveApproval, type ApprovalsFile } f
 import { dryRunFlag, dryRunFor } from './dryrun';
 import type {
   Catalog, CatalogWarning, CommitInfo, DryRun, EndpointSecurityProduct, Elevation, Platform, ReleaseInfo, ReleaseMembership, RiskLevel, RmmPlatform, Runbook,
-  ScriptParameter, ScriptVariant, Symptom, Tool, ToolConstraint, ValidationCell, ValidationLevel, ValidationOutcome,
+  ScriptParameter, ScriptVariant, Symptom, Tool, VersionEntry, ToolConstraint, ValidationCell, ValidationLevel, ValidationOutcome,
 } from '../src/types/catalog';
 import { normalizeName } from '../src/lib/names';
 
@@ -60,10 +61,41 @@ interface Supplement {
   networkTraffic: Record<string, { option: string | null; sends: string }[]>;
   constraints: { tool: string; kind: ToolConstraint['kind']; params: string[]; text: string; source: string }[];
   builder: { tool: string; param: string; contexts: string[]; restriction: string; reason: string }[];
-  symptoms: Symptom[];
   delivery?: DeliverySupplement;
   rmmPlatforms?: RmmPlatform[];
   endpointSecurity?: EndpointSecurityProduct[];
+}
+
+/** docs/workflows/*.md: YAML front matter plus an optional Markdown body. See docs/workflows/README.md. */
+function readWorkflows(errors: string[]): Symptom[] {
+  const dir = join(repoRoot, 'docs/workflows');
+  if (!existsSync(dir)) return [];
+  const out: Symptom[] = [];
+  for (const name of readdirSync(dir).filter((n) => n.endsWith('.md') && n !== 'README.md').sort()) {
+    const source = `docs/workflows/${name}`;
+    const id = name.slice(0, -3);
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(readFileSync(join(dir, name), 'utf8'));
+    if (!m) { errors.push(`${source}: no front matter`); continue; }
+    let fm: Record<string, unknown>;
+    try { fm = parseYaml(m[1]) as Record<string, unknown>; } catch (e) { errors.push(`${source}: ${(e as Error).message}`); continue; }
+    const str = (k: string) => (typeof fm[k] === 'string' && (fm[k] as string).trim() ? (fm[k] as string) : undefined);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) errors.push(`${source}: file name must be lower-case-with-dashes`);
+    if (!str('title') || !str('summary')) errors.push(`${source}: title and summary are required`);
+    if (fm.status !== 'draft' && fm.status !== 'reviewed') errors.push(`${source}: status must be draft or reviewed`);
+    const reviewed = fm.status === 'reviewed';
+    if (reviewed && (!str('reviewedBy') || !/^\d{4}-\d{2}-\d{2}$/.test(String(fm.reviewedOn ?? ''))))
+      errors.push(`${source}: a reviewed workflow needs reviewedBy (GitHub login) and reviewedOn (YYYY-MM-DD)`);
+    const steps = Array.isArray(fm.steps) ? (fm.steps as { tool?: unknown; why?: unknown; options?: unknown }[]) : [];
+    if (!steps.length) errors.push(`${source}: at least one step is required`);
+    out.push({
+      id, title: str('title') ?? id, keywords: Array.isArray(fm.keywords) ? fm.keywords.map(String) : [], summary: str('summary') ?? '',
+      steps: steps.map((st) => ({ tool: String(st.tool ?? ''), why: String(st.why ?? ''), ...(st.options ? { options: String(st.options) } : {}) })),
+      ...(str('notCovered') ? { notCovered: str('notCovered') } : {}),
+      reviewed, reviewedBy: reviewed ? str('reviewedBy') : undefined, reviewedOn: reviewed ? String(fm.reviewedOn) : undefined,
+      body: m[2].trim(), source,
+    });
+  }
+  return out;
 }
 
 function readText(rel: string): string {
@@ -342,7 +374,8 @@ function main() {
   Object.keys(supplement.networkTraffic).forEach((id) => checkRef(id, 'networkTraffic'));
   supplement.constraints.forEach((c) => checkRef(c.tool, 'constraints'));
   supplement.builder.forEach((b) => checkRef(b.tool, 'builder'));
-  supplement.symptoms.forEach((s) => s.steps.forEach((st) => checkRef(st.tool, `symptoms.${s.id}`)));
+  const allWorkflows = readWorkflows(errors);
+  allWorkflows.forEach((s) => s.steps.forEach((st) => { if (!allIds.has(st.tool)) errors.push(`${s.source}: unknown tool ID "${st.tool}"`); }));
 
   const dataFileCandidates = [...tracked].filter((f) => f.endsWith('.txt') && !f.startsWith('_archive/') && !f.startsWith('tests/'));
 
@@ -354,6 +387,23 @@ function main() {
     const v = text.match(/^\s*#?\s*Version\s*:\s*(\S+)/m)?.[1];
     return { tag: t, version: v };
   });
+  // Version history: the commits that changed the Version header line, oldest version first.
+  // Each entry is the commit where that version first appeared. History at the current path only:
+  // --follow is not used, because its similarity guess pairs new scripts with unrelated old ones.
+  if (git(['rev-parse', '--is-shallow-repository']).trim() === 'true') warn('git', 'shallow clone: version history and the changelog are incomplete (fetch with full history)');
+  const versionHistory = (path: string): VersionEntry[] => {
+    const log = git(['log', '--format=%x1e%H%x1f%aI%x1f%s', '--name-only', '-G', '^\\s*#?\\s*Version\\s*:', '--', path]);
+    const out: VersionEntry[] = [];
+    for (const rec of log.split('\x1e').filter((r) => r.trim())) {
+      const [head, ...rest] = rec.split('\n');
+      const [commit, date, subject] = head.split('\x1f');
+      const at = rest.map((l) => l.trim()).filter(Boolean)[0] ?? path;
+      const version = git(['show', `${commit}:${at}`]).match(/^\s*#?\s*Version\s*:\s*(\S+)/m)?.[1];
+      if (version) out.push({ version, date, commit, subject });
+    }
+    out.reverse();
+    return out.filter((e, i) => i === 0 || e.version !== out[i - 1].version);
+  };
 
   const tools: Tool[] = [];
   for (const [id, scripts] of [...byId.entries()].sort()) {
@@ -438,6 +488,7 @@ function main() {
         delivery: {},
         packages: {},
         releases: releasesFor(s.path),
+        versionHistory: versionHistory(s.path),
         dryRun: {},
       };
     });
@@ -682,8 +733,10 @@ function main() {
   for (const d of domains) if (!d.description) warn('portal/catalog/supplement.yml', `domain ${d.id} has no description`);
   for (const k of Object.keys(supplement.domains ?? {})) if (!(k in DOMAINS)) errors.push(`supplement.yml domains: unknown domain "${k}"`);
 
-  // symptoms: drop steps that point nowhere (already errors above)
-  const symptoms: Symptom[] = supplement.symptoms.map((s) => ({ ...s, keywords: s.keywords ?? [], reviewed: !!s.reviewed }));
+  // diagnostic workflows: drafts only when asked for (demonstrations, review)
+  const includeDrafts = process.env.AH_INCLUDE_DRAFTS === '1';
+  const symptoms: Symptom[] = allWorkflows.filter((w) => w.reviewed || includeDrafts);
+  const workflowPolicy = { draftsIncluded: includeDrafts, draftsExcluded: allWorkflows.length - symptoms.length, total: allWorkflows.length };
 
   const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() || 'main';
   // release identity: commit date + short commit; "-dev" when the toolkit or portal sources have
@@ -717,6 +770,7 @@ function main() {
     symptoms,
     quickAccess: supplement.quickAccess,
     runbooks,
+    workflowPolicy,
     recentChanges,
     releases,
     releaseNote: releaseSection,

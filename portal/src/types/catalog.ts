@@ -22,6 +22,13 @@ export interface DeliveryMethod {
   reasons: string[];
 }
 
+export interface VersionEntry {
+  version: string;
+  date: string;
+  commit: string;
+  subject: string;
+}
+
 export interface ReleaseMembership {
   tag: string;
   /** script version in that release, from the header at the tag */
@@ -109,6 +116,8 @@ export interface ScriptVariant {
   packages: Partial<Record<Platform, { path: string; sha256: string; bytes: number; files: string[] }>>;
   /** release tags that contain this script (release membership, separate from validation) */
   releases: ReleaseMembership[];
+  /** each version of the Version header and the commit where it first appeared, oldest first (git, current path only) */
+  versionHistory: VersionEntry[];
   /** dry-run support per platform; absent when the script has no dry-run switch */
   dryRun: Partial<Record<Platform, DryRun>>;
 }
@@ -233,7 +242,14 @@ export interface Symptom {
   summary: string;
   steps: { tool: string; why: string; options?: string }[];
   notCovered?: string;
+  /** false = draft: written for the portal, not reviewed by a maintainer */
   reviewed: boolean;
+  reviewedBy?: string;
+  reviewedOn?: string;
+  /** optional Markdown: decision points and escalation */
+  body: string;
+  /** docs/workflows/<id>.md */
+  source: string;
 }
 
 export interface Runbook {
@@ -287,6 +303,8 @@ export interface Catalog {
   tools: Tool[];
   domains: { id: string; label: string; count: number; description?: string }[];
   symptoms: Symptom[];
+  /** whether this build includes draft workflows (AH_INCLUDE_DRAFTS=1), and how many it left out */
+  workflowPolicy: { draftsIncluded: boolean; draftsExcluded: number; total: number };
   quickAccess: string[];
   runbooks: Runbook[];
   recentChanges: CommitInfo[];
