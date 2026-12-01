@@ -17,7 +17,7 @@
     Risk Level    : Read-Only -- writes only to a temporary folder it removes
     Prerequisites : PowerShell 7, git (the test makes its own throwaway repository)
     Exit code     : 0 all passed, 1 any failure
-    Version       : 1.0.0
+    Version       : 1.0.1
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
@@ -133,7 +133,7 @@ try {
     $sumsFile = Join-Path $dest 'Scripts/endpoint-systems/z/Get-Z.ps1'
     [System.IO.File]::WriteAllText($sumsFile, 'edited')
     $r = Invoke-Publish @('-Verify')
-    Assert-True '-Verify: a changed file in Scripts\ fails' ($r.Code -eq 1 -and $r.Out -match 'Scripts\\ does not match') $r.Out
+    Assert-True '-Verify: a changed file in Scripts\ fails' ($r.Code -eq 1 -and $r.Out -match 'Scripts folder does not match') $r.Out
     Copy-Item (Join-Path $dest ('releases/{0}/files/endpoint-systems/z/Get-Z.ps1' -f $b.Id)) $sumsFile -Force
     $null = New-Item -ItemType Directory -Path (Join-Path $dest 'releases/2026.11.30-abcdef0.partial') -Force
     $r = Invoke-Publish @('-Verify')
