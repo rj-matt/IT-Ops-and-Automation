@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
+import { loadPublishedState, type PublishedState } from '../lib/data';
 import type { Catalog } from '../types/catalog';
 import { CatalogProvider, useCatalog } from './catalog';
 import { SettingsProvider } from './settings';
@@ -13,6 +15,22 @@ import { NotFound } from '../features/NotFound';
 
 function Loaded() {
   const { catalog, error } = useCatalog();
+  // When this page is a release inside the published folder: is it still the current one?
+  const [published, setPublished] = useState<PublishedState | null>(null);
+  useEffect(() => { if (!import.meta.env.DEV && import.meta.env.MODE !== 'test') void loadPublishedState().then(setPublished); }, []);
+  const revoked = catalog && published?.revoked.find((r) => r.release === catalog.release.id);
+  if (revoked) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        <div className="max-w-[560px]">
+          <div className="ah-eyebrow mb-2">Automation Hub</div>
+          <p className="text-fg">Release {revoked.release} was revoked on {revoked.date}.</p>
+          <p className="mt-1 text-[13px] text-fg-2">{revoked.reason}</p>
+          <p className="mt-3 text-[13px] text-fg-2">Nothing from it is shown. <a className="text-blue-text hover:underline" href="../../Open%20Automation%20Hub.html">Open the current release</a>.</p>
+        </div>
+      </div>
+    );
+  }
   if (error) {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
@@ -34,7 +52,15 @@ function Loaded() {
   if (!catalog) {
     return <div className="grid min-h-screen place-items-center text-[13px] text-fg-3" role="status">Loading catalog…</div>;
   }
+  const stale = published && catalog && published.release !== catalog.release.id;
   return (
+    <>
+    {stale && (
+      <div role="alert" className="border-b border-warn bg-warn-soft px-4 py-2 text-center text-[13px] text-fg">
+        This is release {catalog.release.id}; the current release is {published.release}.{' '}
+        <a className="text-blue-text underline" href="../../Open%20Automation%20Hub.html">Open the current release</a>.
+      </div>
+    )}
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Overview />} />
@@ -48,6 +74,7 @@ function Loaded() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </>
   );
 }
 

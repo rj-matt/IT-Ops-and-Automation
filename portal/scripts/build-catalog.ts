@@ -745,24 +745,26 @@ function main() {
 }
 
 /**
- * Data chunks: the app loads everything through <script> tags, never fetch(), so one build works
- * from a synchronized folder (file://, where fetch is blocked) and on a web host, and the page can
- * forbid all connections (CSP connect-src 'none'). Each chunk calls window.__AH_DATA(key, payload);
- * the app checks the payload's SHA-256 against the release record (catalog) or the catalog
- * (files) before using it, so a partly synchronized or altered release is detected.
+ * Data chunks. The portal is opened from disk (file://), where browsers refuse fetch() and
+ * Subresource Integrity, so data cannot be fetched and verified before use the usual way.
+ * Each chunk is therefore a STYLESHEET that only sets one custom property to a Base64 string,
+ * e.g. data/catalog.css: :root{--ah-catalog:"<base64>"}. Stylesheets cannot run code: the
+ * app reads the property, removes the stylesheet, decodes, and checks the SHA-256 (catalog:
+ * against the release record in index.html; files: against the catalog) before any use.
+ * No data chunk is ever executed (decision register ADR-49).
  */
 function writeDataChunks(catalogJson: string, catalog: Catalog) {
   const dataDir = join(outDir, 'data');
   rmSync(dataDir, { recursive: true, force: true });
   mkdirSync(join(dataDir, 'f'), { recursive: true });
-  const chunk = (key: string, payload: string) => `window.__AH_DATA(${JSON.stringify(key)},${JSON.stringify(payload)});\n`;
-  writeFileSync(join(dataDir, 'catalog.js'), chunk('catalog', catalogJson));
+  const chunk = (prop: string, bytes: Buffer) => `:root{--ah-${prop}:"${bytes.toString('base64')}"}\n`;
+  writeFileSync(join(dataDir, 'catalog.css'), chunk('catalog', Buffer.from(catalogJson, 'utf8')));
   for (const [path, f] of Object.entries(catalog.files)) {
     const buf = readFileSync(join(outDir, path));
     if (sha256(buf) !== f.sha256) throw new Error(`${path}: changed while the data chunks were written`);
-    writeFileSync(join(dataDir, 'f', `${f.sha256}.js`), chunk(f.sha256, buf.toString('base64')));
+    writeFileSync(join(dataDir, 'f', `${f.sha256}.css`), chunk(`f-${f.sha256}`, buf));
   }
-  const record = { ...catalog.release, catalog: { file: 'data/catalog.js', sha256: createHash('sha256').update(catalogJson, 'utf8').digest('hex') } };
+  const record = { ...catalog.release, catalog: { file: 'data/catalog.css', sha256: createHash('sha256').update(catalogJson, 'utf8').digest('hex') } };
   writeFileSync(join(dataDir, 'release.json'), JSON.stringify(record));
 }
 

@@ -32,6 +32,9 @@ const record = JSON.parse(html.match(/<script id="ah-release" type="application\
 check('index.html carries the release record', !!record.id && /^[0-9a-f]{64}$/.test(record.catalog?.sha256 ?? ''));
 check('CSP forbids connections, workers and frames', /connect-src 'none'/.test(html) && /worker-src 'none'/.test(html) && /default-src 'self'/.test(html));
 check('no module scripts (refused from file://)', !/type="module"/.test(html));
+const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+const dataScripts = readdirSync(join(dist, 'data'), { recursive: true }).map(String).filter((f) => f.endsWith('.js'));
+check('data never executes: chunks are stylesheets; the only script is the app bundle', dataScripts.length === 0 && scripts.length === 1 && /^\.\/assets\/index-[^/]+\.js$/.test(scripts[0]), `scripts ${scripts.join(', ')}; data scripts ${dataScripts.join(', ')}`);
 
 const home = text(dist, '');
 check('home page renders from file://', /Operational domains/.test(home), home);
@@ -56,14 +59,15 @@ const work = mkdtempSync(join(tmpdir(), 'ah-offline-'));
 try {
   const bad = join(work, 'corrupt');
   cpSync(dist, bad, { recursive: true });
-  const cat = join(bad, 'data', 'catalog.js');
-  writeFileSync(cat, readFileSync(cat, 'utf8').replace('Client health snapshot', 'Client health snapshoT'));
+  // change one byte of the Base64 catalog (still well-formed, different content)
+  const cat = join(bad, 'data', 'catalog.css');
+  writeFileSync(cat, readFileSync(cat, 'utf8').replace(/:"([A-Za-z0-9+/]{4})/, (_m, x: string) => `:"${x === 'AAAA' ? 'BBBB' : 'AAAA'}`));
   const t1 = text(bad, '');
   check('an altered catalog is refused', /incomplete, still synchronizing, or was changed/.test(t1) && !/Operational domains/.test(t1), t1);
 
   const missing = join(work, 'missing');
   cpSync(dist, missing, { recursive: true });
-  rmSync(join(missing, 'data', 'catalog.js'));
+  rmSync(join(missing, 'data', 'catalog.css'));
   const t2 = text(missing, '');
   check('a missing catalog chunk is reported, not guessed', /is missing \(the release may still be synchronizing\)/.test(t2), t2);
 
@@ -72,9 +76,9 @@ try {
   // alter every B5 script chunk (the page shows the variant for the detected platform)
   const b5 = JSON.parse(readFileSync(join(dist, 'catalog.json'), 'utf8')).tools.find((t: { id: string }) => t.id === 'B5');
   for (const v of b5.variants as { sha256: string }[]) {
-    const chunk = join(partial, 'data', 'f', `${v.sha256}.js`);
-    // change the first 8 characters of the payload (the second argument)
-    writeFileSync(chunk, readFileSync(chunk, 'utf8').replace(/","([A-Za-z0-9+/]{8})/, (_m, x: string) => `","${x === 'AAAAAAAA' ? 'BBBBBBBB' : 'AAAAAAAA'}`));
+    const chunk = join(partial, 'data', 'f', `${v.sha256}.css`);
+    // change the first 8 characters of the Base64 payload
+    writeFileSync(chunk, readFileSync(chunk, 'utf8').replace(/:"([A-Za-z0-9+/]{8})/, (_m, x: string) => `:"${x === 'AAAAAAAA' ? 'BBBBBBBB' : 'AAAAAAAA'}`));
   }
   const t3 = text(partial, '#/tools/B5/source');
   check('an altered script chunk is refused', /does not match the catalog/.test(t3) && !/SYNOPSIS|Usage:/.test(t3), t3.slice(-600));
