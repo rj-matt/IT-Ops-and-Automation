@@ -11,6 +11,10 @@ import { Explorer } from '../features/explorer/Explorer';
 import { ToolPage } from '../features/tool/ToolPage';
 import { BuilderPage } from '../features/builder/BuilderPage';
 import { AnalyzerPage } from '../features/analyzer/AnalyzerPage';
+import { RunbooksPage } from '../features/runbooks/RunbooksPage';
+import { WorkflowsPage } from '../features/troubleshooting/WorkflowsPage';
+import { CompatibilityPage } from '../features/compatibility/CompatibilityPage';
+import { ChangelogPage } from '../features/releases/ChangelogPage';
 import { NotFound } from '../features/NotFound';
 
 function Loaded() {
@@ -71,6 +75,12 @@ function Loaded() {
         <Route path="builder" element={<BuilderPage />} />
         <Route path="builder/:id" element={<BuilderPage />} />
         <Route path="analyzer" element={<AnalyzerPage />} />
+        <Route path="runbooks" element={<RunbooksPage />} />
+        <Route path="runbooks/:id" element={<RunbooksPage />} />
+        <Route path="workflows" element={<WorkflowsPage />} />
+        <Route path="workflows/:id" element={<WorkflowsPage />} />
+        <Route path="compatibility" element={<CompatibilityPage />} />
+        <Route path="changelog" element={<ChangelogPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

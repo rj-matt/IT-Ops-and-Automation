@@ -55,6 +55,15 @@ check('Results Analyzer reads the synthetic samples offline', /Synthetic samples
 check('Results Analyzer summary and before/after comparison render offline', /Need attention/.test(analyzer) && /Partial/.test(analyzer) && /1 of 4 check\(s\) differ in status/.test(analyzer), analyzer.slice(0, 600));
 check('hostile sample text is shown as text', /<script>alert\('x'\)<\/script>/.test(analyzer), analyzer.slice(0, 400));
 
+const runbook = text(dist, '#/runbooks/rmm');
+check('a runbook renders from file://', /Running from an RMM/.test(runbook) && /as written/.test(runbook), runbook.slice(0, 400));
+const workflows = text(dist, '#/workflows');
+check('workflows: drafts are labelled, or left out and counted', /Drafts, not operational guidance/.test(workflows) || /are not included in this build/.test(workflows), workflows.slice(0, 400));
+const compat = text(dist, '#/compatibility');
+check('compatibility matrix renders with its limits stated', /Compatibility matrix/.test(compat) && /What this does not show/.test(compat), compat.slice(0, 400));
+const changelog = text(dist, '#/changelog');
+check('changelog renders version history', /Script versions/.test(changelog) && /Not in a release yet/.test(changelog), changelog.slice(0, 400));
+
 // a partly synchronized / altered release: work on copies
 const work = mkdtempSync(join(tmpdir(), 'ah-offline-'));
 try {
