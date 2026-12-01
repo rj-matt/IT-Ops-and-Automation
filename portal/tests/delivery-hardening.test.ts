@@ -1,7 +1,7 @@
 // Hardening of the self-extracting blocks (ADR-20), run for real with small synthetic scripts:
 // private temporary folder, cleanup on success / failure / interruption, exit code passed to the
 // caller, refusal of an altered payload. bash blocks under bash; PowerShell blocks under pwsh 7
-// (Windows PowerShell 5.1 and the Windows ACL are hand tests: docs/portal/acceptance-checklist.md).
+// (Windows PowerShell 5.1 and the Windows ACL are hand tests: docs/portal/technician-testing-guide.md).
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -19,7 +19,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  // the app never opens a connection: data arrives through <script> chunks (src/lib/data.ts), and
+  // the app never opens a connection: data arrives through stylesheet chunks (src/lib/data.ts), and
   // a report opened in the Results Analyzer cannot be sent anywhere, same origin included
   "connect-src 'none'",
   "worker-src 'none'",

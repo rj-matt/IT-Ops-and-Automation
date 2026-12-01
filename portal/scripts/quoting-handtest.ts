@@ -1,4 +1,4 @@
-// Writes the Windows quoting hand test (acceptance checklist A2): a PowerShell script that, run in
+// Writes the Windows quoting hand test (technician testing guide Q-1, check A2): a PowerShell script that, run in
 // Windows PowerShell 5.1, passes every value the builder accepts through `powershell.exe -File`
 // (the PowerShell window and paste-block forms) and through `cmd /c` (the RMM shell-step form),
 // and reports any value that does not arrive unchanged. Usage:
