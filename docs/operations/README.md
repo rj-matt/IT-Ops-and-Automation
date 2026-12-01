@@ -14,7 +14,7 @@ still "Not approved for production" until it has an entry here.
 
 ## Recording an approval
 
-1. Confirm the acceptance checklist (`docs/portal/acceptance-checklist.md`) passed for the
+1. Confirm the tests in `docs/portal/technician-testing-guide.md` passed for the
    platform and context being approved.
 2. Copy the script's version and SHA-256 from its tool page (Details, File) or run
    `Get-FileHash -Algorithm SHA256 <path>` / `shasum -a 256 <path>`.

@@ -94,19 +94,32 @@ company-managed devices may carry browser policies that affect `file://`: hand t
 ```
 Automation Hub\                       (a folder in the existing SharePoint library)
   Open Automation Hub.html            launcher (stable name: shortcut target)
-  launcher.js
-  current.js                          which release to open (written last)
+  launcher.js                         the launcher's only script
+  current.css                         which release is current, previous, revoked (written last)
   README.txt
+  Scripts\                            the current release's scripts and data files in the
+                                      repository layout, for browsing in Explorer, with
+                                      SHA256SUMS and RELEASE.txt (written last)
   releases\
-    2026.11.30-ec999eb\               one complete, versioned release
+    2026.11.30-d0eeb74\               one complete, versioned release
       index.html                      portal; its release record (catalog SHA-256) is inside
-      assets\                         the application (one script) and fonts
-      data\catalog.js                 the catalog as a script chunk
-      data\f\<sha256>.js              each script, data file and package as a chunk
-      files\...                       the same scripts and data files, browsable in Explorer
+      assets\                         the application (the only script) and fonts
+      data\catalog.css                the catalog as Base64 text in a stylesheet (never runs)
+      data\f\<sha256>.css             each script, data file and package, the same way
+      files\...                       the same scripts and data files
       packages\<ID>-<platform>.zip    per-tool packages
-    2026.11.21-1a2b3c4\               previous releases (newest 5 kept)
+      release.json                    id, commit, tag, catalog SHA-256, previous release
+      RELEASE-NOTES.md                script changes since the previous release, commit subjects
+      MANIFEST.sha256                 every file in the release
+    2026.11.21-1a2b3c4\               earlier releases (newest 5 kept, plus current and previous)
 ```
+
+**The existing SharePoint script library stays as it is.** Publishing writes only inside
+`Automation Hub\`; it refuses any destination inside a Git working copy, so the synchronized
+repository copy is never touched. Technicians who browse scripts in the library keep doing so:
+`Automation Hub\Scripts\` is a second, generated way to browse the same files, and the portal is
+the primary place to find and configure them. Both come from the same Git commit; neither is
+maintained by hand.
 
 **No duplicate sources.**
 - The scripts in a release are byte-exact copies generated from the published Git commit (the
@@ -122,15 +135,26 @@ Automation Hub\                       (a folder in the existing SharePoint libra
       check: catalog, typecheck, unit and delivery tests, build, and the `file://` check in
       headless Chrome.
    2. Copies the result to `releases\<id>.partial`, compares every file, then renames it.
-   3. Writes `current.js` **last**.
-   4. Updates the launcher and README if needed, and prunes old releases. The current and
+   3. Mirrors the release's scripts into `Scripts\`. Files it put there earlier and no longer
+      in the release are removed; files anyone else put there are left alone and reported.
+   4. Writes `current.css` **last**.
+   5. Updates the launcher and README if needed, and prunes old releases. The current and
       previous releases are never removed.
+
+   Rollback: `-Rollback <release id>` makes an earlier published release current again (and
+   remirrors `Scripts\`). Revocation: `-Revoke <release id> -Reason "..."` records the release as
+   revoked in `current.css` and deletes its folder there; the current release cannot be revoked
+   (roll back first). `-Verify` checks everything and changes nothing.
+
+   Every commit is **not** published: a maintainer publishes a chosen tag or commit.
 3. OneDrive uploads the new release. Technicians' computers download it in the background.
 
 Refusals:
 - A destination inside a Git working copy.
-- A build from uncommitted changes.
+- A build from uncommitted changes (the build is always of the commit, in a clean worktree).
 - A failed check.
+- A build that contains draft (unreviewed) diagnostic workflows.
+- A revoked release id.
 - An existing release folder with different content.
 
 Releases are **unsigned** (ADR-25 not provisioned). The portal shows "Unsigned build" and claims
@@ -145,11 +169,15 @@ no release authenticity.
   it once and add it to the browser's favorites.
 - The path differs per user, so a shared link cannot be handed out. A one-line instruction can.
 - The **launcher**:
-  - reads `current.js`;
+  - reads `current.css`;
   - checks that the current release's catalog arrived complete (SHA-256);
   - opens the release.
   If the catalog is missing or does not match (still synchronizing, or changed by hand), it says
-  so and offers the previous release.
+  so and offers the previous release. It never opens a revoked release.
+- A release page opened directly (a bookmark, an old shortcut) reads `..\..\current.css`: if a
+  newer release is current it shows a "stale" banner; if the release was revoked it shows only
+  the revocation notice. This works only while the page is still inside the published folder
+  (`release-security.md`).
 - **Inside a release**, every chunk is verified before use: the catalog, script bytes for the
   source view, downloads and paste blocks. A missing or altered chunk is reported, never used.
   If the application script itself has not arrived yet, the page's static text says the release
@@ -165,12 +193,13 @@ no release authenticity.
 
 ### Integrity, in plain terms
 
-Each release can tell whether its own files are complete and unchanged: every file is checked
-against its release record. That protects against partial synchronization, accidental edits
-and corruption. It does **not** prove who built the release. Someone who can write to the
-library could replace a whole release consistently. Release authenticity needs the signed
-manifest (ADR-25), which waits for organizational key custody. Write access to the published
-folder should be limited to maintainers.
+Each release can tell whether its own files are complete and unchanged: every data file is
+checked against its release record before use. That protects against partial synchronization,
+accidental edits and corruption. It does **not** prove who built the release: someone who can
+write to the library could replace a whole release consistently. Release authenticity needs the
+signed manifest (ADR-25), which waits for organizational key custody. Write access to the
+published folder should be limited to maintainers. Details, and what revocation can and cannot
+do for copies already synchronized: `release-security.md`.
 
 ### Permissions (organizational, not requested)
 
@@ -181,38 +210,25 @@ dependency (`decision-register.md`).
 
 ## Verified
 
-On 2026-11-30, on the development machine (Linux, headless Chrome):
-- `Publish-Portal.ps1`:
-  - built commit `ec999eb` in a clean worktree, with all checks passing;
-  - copied and verified 321 files, then wrote `current.js`;
-  - refused a destination inside a Git working copy, and a `-dev` build.
-- The launcher, opened from disk:
-  - opened the current release;
-  - with the current release's catalog removed, reported it as incomplete and offered the
-    previous release;
-  - with `?previous=1`, opened the previous release.
-- `scripts/check-offline.ts`, opened from disk, 15 checks:
-  - release record;
-  - CSP;
-  - no module scripts;
-  - home, tool page and search;
-  - source view (verified chunk);
-  - Command Builder;
-  - Results Analyzer with the synthetic samples;
-  - hostile text shown as text;
-  - an altered catalog, a missing catalog chunk and an altered script chunk, each refused.
+On 2026-11-30, on the development machine (Linux, headless Chrome), with `Publish-Portal.ps1`
+1.1.1 into a local test folder:
+- Two real releases (commits `d4bb676` and `d0eeb74`) built in clean worktrees with every check
+  passing, copied and verified (323 files each); `Scripts\` mirrored (56 files); `-Verify`
+  reported both releases and `Scripts\` OK.
+- The launcher, opened from disk: opened the current release; with its catalog removed, and
+  again with its catalog altered, reported it incomplete and offered the previous release;
+  `?previous=1` opened the previous release, which showed the "stale" banner.
+- `-Rollback` to the earlier release; revoking the current release was refused; `-Revoke` of
+  the other one deleted its folder and recorded it. A copy of the revoked release placed back in
+  `releases\` showed only the revocation notice.
+- `scripts/check-offline.ts`, from disk: 21 checks, including that no data file is a script and
+  that altered or missing chunks are refused.
+- `tests/Test-PublishPortal.ps1`: 34 checks with synthetic builds.
 
 ## Hand tests (Windows, on a company device; not yet run)
 
-| ID | Test | Pass when |
-|---|---|---|
-| S-1 | Publish to a test folder in the SharePoint library from a maintainer's Windows PC | The folder appears on a second PC; the launcher opens the release |
-| S-2 | Open the launcher in Edge and in Chrome on a managed device | The portal works; no browser policy blocks `file://` scripts. If one does, record the policy |
-| S-3 | Files On-Demand: open the launcher with the release still online-only | Files download on use and the portal opens; offline after "Always keep on this device" |
-| S-4 | Publish a second release while a technician has the portal open | The open page keeps working; reopening the launcher gets the new release |
-| S-5 | Partial sync: pause OneDrive on the second PC halfway through a new release | The launcher reports it incomplete and offers the previous one |
-| S-6 | A file in `releases\` edited by hand | That release refuses the file with a message |
-| S-7 | Downloads and paste blocks from the published portal | The SHA-256 matches the tool page; the block runs (hand tests D-1 to D-3) |
+All manual tests, prioritized and marked by gate, are in `technician-testing-guide.md`
+(sections 1 and 11: S-1 to S-9, RP-1 to RP-6).
 
 ## Alternatives considered
 
