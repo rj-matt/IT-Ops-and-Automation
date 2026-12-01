@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/app/App';
 import { catalog } from './catalog-data';
+import type { Catalog } from '../src/types/catalog';
 
 const at = (hash: string) => { window.location.hash = hash; return render(<App catalog={catalog} />); };
 
@@ -26,8 +27,8 @@ describe('routing and pages', () => {
     at('#/');
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0];
     const links = within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+$/, '').trim());
-    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder', 'Results Analyzer']));
-    expect(within(nav).queryByText(/Favorites|History|Documentation|Changelog/)).toBeNull();
+    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder', 'Results Analyzer', 'Runbooks', 'Workflows', 'Compatibility', 'Changelog']));
+    expect(within(nav).queryByText(/Favorites|History|Documentation/)).toBeNull();
   });
 
   it('Tool Library lists all tools and filters by search', async () => {
@@ -134,3 +135,63 @@ describe('routing and pages', () => {
   });
 });
 
+describe('reference pages', () => {
+  const withDrafts = (include: boolean): Catalog => {
+    // synthetic workflows, so the tests do not depend on whether this build included drafts
+    const all: Catalog['symptoms'] = [
+      { id: 'slow-computer', title: 'Computer is running slowly', keywords: ['slow'], summary: 'Measure while it is slow.', steps: [{ tool: 'B6', why: 'Samples CPU.' }, { tool: 'B5', why: 'Disk space.' }], reviewed: false, body: '', source: 'docs/workflows/slow-computer.md' },
+      { id: 'no-internet', title: 'No internet', keywords: ['internet'], summary: 'Find the first failing layer.', steps: [{ tool: 'B2', why: 'Layers in order.' }], reviewed: false, body: '', source: 'docs/workflows/no-internet.md' },
+    ];
+    const shown = include ? all : [];
+    const total = all.length;
+    return { ...catalog, symptoms: shown, workflowPolicy: { draftsIncluded: include, draftsExcluded: include ? 0 : total, total } };
+  };
+  const atWith = (c: Catalog, hash: string) => { window.location.hash = hash; return render(<App catalog={c} />); };
+
+  it('Runbooks: README sections as written, with links to the tools they name', async () => {
+    at('#/runbooks');
+    await userEvent.click(screen.getByRole('link', { name: /Running from an RMM/ }));
+    expect(screen.getByText(/From README\.md, Running from an RMM, as written/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tools it names' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /B5/ })[0]).toHaveAttribute('href', '#/tools/B5');
+  });
+
+  it('Workflows: drafts are labelled and carry the draft notice', () => {
+    const c = withDrafts(true);
+    atWith(c, '#/workflows');
+    expect(screen.getByText(/Drafts, not operational guidance/)).toBeInTheDocument();
+    expect(screen.getAllByText('Draft')).toHaveLength(c.symptoms.length);
+  });
+
+  it('Workflows: a build without drafts says how many were left out and shows none', () => {
+    const c = withDrafts(false);
+    atWith(c, '#/workflows');
+    expect(screen.getByText(new RegExp(`${c.workflowPolicy.total} draft workflow\\(s\\) are not included`))).toBeInTheDocument();
+    expect(screen.getByText('No reviewed workflows yet')).toBeInTheDocument();
+    expect(screen.queryByText('Draft')).toBeNull();
+  });
+
+  it('Workflows: one workflow links each step to its tool', () => {
+    const c = withDrafts(true);
+    atWith(c, '#/workflows/slow-computer');
+    expect(screen.getByText(/docs\/workflows\/slow-computer\.md/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /B6/ })[0]).toHaveAttribute('href', '#/tools/B6');
+  });
+
+  it('Compatibility: platform cells, release membership and prerequisites as written', async () => {
+    at('#/compatibility');
+    expect(screen.getByText(/What this does not show/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter tools' }), 'B5');
+    expect(screen.getByText('Not in v0.9.0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Disk space/ }));
+    expect(screen.getAllByText(/Prerequisites \(as written\)/).length).toBe(2);
+  });
+
+  it('Changelog: unreleased scripts and version history from git', async () => {
+    at('#/changelog');
+    expect(screen.getByRole('heading', { name: /Not in a release yet \(since v0\.9\.0\)/ })).toBeInTheDocument();
+    expect(screen.getAllByText('new').length).toBeGreaterThan(0);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by tool' }), 'D1');
+    expect(screen.getByText('2.2.0 →')).toBeInTheDocument();
+  });
+});

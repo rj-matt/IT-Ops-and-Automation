@@ -2,18 +2,23 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpenText, CornerDownLeft, LayoutGrid, Rows3, Search, SquareTerminal, Stethoscope } from 'lucide-react';
+import { BookOpen, BookOpenText, CornerDownLeft, FileSearch, Grid3x3, History, LayoutGrid, Rows3, Search, SquareTerminal, Stethoscope } from 'lucide-react';
 import { useLoadedCatalog } from './catalog';
 import { createGlobalSearch } from '../lib/search';
 import { IdChip, PlatformChips } from '../components/badges';
 import { Kbd } from '../components/ui/kbd';
 
-const ENABLED_KINDS = new Set<string>([]);
+const ENABLED_KINDS = new Set<string>(['symptom', 'runbook']);
 
 const PAGES = [
   { to: '/', label: 'Overview', icon: LayoutGrid },
   { to: '/tools', label: 'Tool Index', icon: Rows3 },
   { to: '/builder', label: 'Command Builder', icon: SquareTerminal },
+  { to: '/analyzer', label: 'Results Analyzer', icon: FileSearch },
+  { to: '/runbooks', label: 'Runbooks', icon: BookOpen },
+  { to: '/workflows', label: 'Diagnostic workflows', icon: Stethoscope },
+  { to: '/compatibility', label: 'Compatibility matrix', icon: Grid3x3 },
+  { to: '/changelog', label: 'Changelog', icon: History },
 ];
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -21,7 +26,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const search = useMemo(() => createGlobalSearch(catalog), [catalog]);
-  // Prototype: Diagnostic Workflows and Runbooks are not built yet, so only tools are offered.
+  // Workflows appear only when the build includes them (drafts need AH_INCLUDE_DRAFTS=1), labelled draft.
   const hits = useMemo(() => search(q, 10).filter((h) => h.kind === 'tool' || ENABLED_KINDS.has(h.kind)), [search, q]);
   const go = (to: string) => { onOpenChange(false); setQ(''); navigate(to); };
 
@@ -67,12 +72,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 }
                 if (h.kind === 'symptom') {
                   return (
-                    <Command.Item key={'s' + h.symptom.id} value={'symptom:' + h.symptom.id} onSelect={() => go(`/troubleshooting/${h.symptom.id}`)}
+                    <Command.Item key={'s' + h.symptom.id} value={'symptom:' + h.symptom.id} onSelect={() => go(`/workflows/${h.symptom.id}`)}
                       className="flex min-h-10 cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5 data-[selected=true]:bg-blue-soft">
                       <Stethoscope className="size-4 shrink-0 text-teal" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13px] text-fg">{h.symptom.title}</div>
-                        <div className="truncate text-[12px] text-fg-3">Troubleshooting · {h.symptom.steps.map((s) => s.tool).join(' → ')}</div>
+                        <div className="truncate text-[12px] text-fg-3">Workflow{h.symptom.reviewed ? '' : ' (draft)'} · {h.symptom.steps.map((s) => s.tool).join(' → ')}</div>
                       </div>
                     </Command.Item>
                   );
