@@ -27,7 +27,7 @@
 #     version: 1.2.3
 #     sha256: <SHA-256 of that file, as shown on the tool page>
 #     platform: Windows
-#     contexts: [interactive-admin, rmm:rmm-c]
+#     contexts: [interactive-admin, rmm:rmm]
 #     state: production
 #     approvedBy: <maintainer id>
 #     approvedOn: 2026-12-01

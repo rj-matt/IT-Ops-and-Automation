@@ -26,7 +26,7 @@ const entry = (over: Partial<ApprovalEntry> = {}): ApprovalEntry => ({
   contexts: ['interactive-admin'], state: 'pilot', approvedBy: 'maint', approvedOn: '2026-11-01', ...over,
 });
 const file = (approvals: ApprovalEntry[]): ApprovalsFile => ({ schemaVersion: 1, maintainers: [{ id: 'maint', name: 'A maintainer' }], approvals });
-const RMM = ['rmm-a', 'rmm-b', 'rmm-c'];
+const RMM = ['rmm-a', 'rmm-b'];
 const TODAY = '2026-11-30';
 
 describe('approvals.yml schema', () => {
@@ -68,7 +68,7 @@ describe('approval rules beyond the schema', () => {
   it('rejects future dates and unknown or impossible RMM contexts', () => {
     expect(errs([entry({ approvedOn: '2027-01-01' })])).toMatch(/in the future/);
     expect(errs([entry({ contexts: ['rmm:other-rmm'] })])).toMatch(/unknown RMM platform/);
-    expect(errs([entry({ platform: 'Linux', script: 'endpoint-systems/x/get-x.sh', version: '1.0.0', sha256: SHA_B, contexts: ['rmm:rmm-c'] })])).toMatch(/without RMM mode/);
+    expect(errs([entry({ platform: 'Linux', script: 'endpoint-systems/x/get-x.sh', version: '1.0.0', sha256: SHA_B, contexts: ['rmm:rmm-b'] })])).toMatch(/without RMM mode/);
   });
 
   it('rejects duplicates and a revocation dated before its approval', () => {
@@ -97,8 +97,8 @@ describe('resolving approvals', () => {
   });
 
   it('is specific to platform and context', () => {
-    const r = resolveApproval(file([entry({ contexts: ['interactive-admin', 'rmm:rmm-c'] })]), T);
-    expect(r.grants.map((g) => `${g.platform}/${g.context}`)).toEqual(['Windows/interactive-admin', 'Windows/rmm:rmm-c']);
+    const r = resolveApproval(file([entry({ contexts: ['interactive-admin', 'rmm:rmm-b'] })]), T);
+    expect(r.grants.map((g) => `${g.platform}/${g.context}`)).toEqual(['Windows/interactive-admin', 'Windows/rmm:rmm-b']);
     expect(r.grants.some((g) => g.platform === 'macOS')).toBe(false);
   });
 
@@ -134,9 +134,11 @@ describe('approval in the real catalog', () => {
     expect(prod).toHaveLength(0);
   });
 
-  it('lists the RMM platforms as unconfirmed with no findings, and maps builder contexts to them', () => {
-    expect(catalog.rmmPlatforms.map((r) => [r.id, r.status, r.findings.length])).toEqual([['rmm-a', 'unconfirmed', 0], ['rmm-b', 'unconfirmed', 0], ['rmm-c', 'unconfirmed', 0]]);
-    expect(approvalContextsFor('rmm-windows', catalog.rmmPlatforms)).toEqual(['rmm:rmm-a', 'rmm:rmm-b', 'rmm:rmm-c']);
+  it('names no RMM or endpoint security product (public build), and maps builder contexts to the generic RMM', () => {
+    expect(catalog.rmmPlatforms.map((r) => [r.id, r.status, r.findings.length])).toEqual([['rmm', 'unconfirmed', 0]]);
+    expect(catalog.endpointSecurity.map((r) => r.id)).toEqual(['endpoint-security']);
+    expect([...catalog.rmmPlatforms, ...catalog.endpointSecurity].map((r) => r.name)).toEqual(['RMM agent', 'Endpoint security (as deployed)']);
+    expect(approvalContextsFor('rmm-windows', catalog.rmmPlatforms)).toEqual(['rmm:rmm']);
     expect(approvalContextsFor('powershell-file', catalog.rmmPlatforms)).toEqual(['interactive-user', 'interactive-admin']);
   });
 });

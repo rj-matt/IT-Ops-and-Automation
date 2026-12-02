@@ -145,40 +145,24 @@ builder:
     restriction: single-value
     reason: "A list of services through powershell.exe -File has not been verified. Choose one service, or All."
 
-# RMM platforms for acceptance testing (docs/portal/technician-testing-guide.md). The architecture is
-# RMM-agnostic: these ids are used by approvals (contexts rmm:<id>) and by recorded findings.
-# No direct RMM API integration. findings: [] until a test is run and recorded.
+# RMM for acceptance testing (docs/portal/technician-testing-guide.md). The architecture is
+# RMM-agnostic and the portal is public, so no product is named: one generic entry, used by
+# approvals (context rmm:rmm) and by recorded findings. No RMM API integration. findings: [] until
+# a test is run and recorded.
 rmmPlatforms:
-  - id: rmm-a
-    name: RMM platform A
-    status: unconfirmed
-    version: null
-    limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
-    findings: []
-  - id: rmm-b
-    name: RMM platform B
-    status: unconfirmed
-    version: null
-    limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
-    findings: []
-  - id: rmm-c
-    name: RMM platform C
+  - id: rmm
+    name: RMM agent
     status: unconfirmed
     version: null
     limits: { scriptChars: null, outputChars: null, timeoutSeconds: null }
     findings: []
 
-# Endpoint security products for acceptance testing (docs/portal/technician-testing-guide.md, section 8).
-# Products, versions and policies in production are unconfirmed. Tests run against the policy as
-# deployed: no exclusions are added for the portal. findings: [] until a test is recorded.
+# Endpoint security for acceptance testing (docs/portal/technician-testing-guide.md, section 8).
+# No product is named: the portal is public. Tests run against the policy as deployed: no
+# exclusions are added for the portal. findings: [] until a test is recorded.
 endpointSecurity:
-  - id: endpoint-a
-    name: Endpoint security product A
-    status: unconfirmed
-    version: null
-    findings: []
-  - id: endpoint-b
-    name: Endpoint security product B
+  - id: endpoint-security
+    name: Endpoint security (as deployed)
     status: unconfirmed
     version: null
     findings: []
