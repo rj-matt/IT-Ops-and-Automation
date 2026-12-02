@@ -107,7 +107,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Change
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Change | SHA256: 602227ed7f9440a57e8fcc6b8abc064a520a31cb32da0b1ef22a5bd12b0ec288
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Change | SHA256: a0c3e9ade890094dd963537366840324b23a7f1abf41da3a932f9701e0668aa6
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -178,6 +178,18 @@ function Test-MSPTestForeignOwner {
     return $false
 }
 
+function Get-MSPFolderAcl {
+    <#
+        PATH's DirectorySecurity, read with .NET rather than Get-Acl: Get-Acl and Set-Acl load the
+        Microsoft.PowerShell.Security module, whose Cert: drive makes Windows check certificate
+        revocation over the network (port 80) in every run.
+    #>
+    param([Parameter(Mandatory)][string]$Path)
+    $dir = New-Object System.IO.DirectoryInfo($Path)
+    if ($PSVersionTable.PSEdition -eq 'Core') { return [System.IO.FileSystemAclExtensions]::GetAccessControl($dir) }
+    return $dir.GetAccessControl()
+}
+
 function Test-MSPOwnedFolder {
     <#
         True when PATH is a real folder (not a link, junction or other reparse point) owned by the
@@ -193,7 +205,7 @@ function Test-MSPOwnedFolder {
         & /bin/sh -c 'test -d "$1" && test ! -L "$1" && test -O "$1"' sh $Path
         return ($LASTEXITCODE -eq 0)
     }
-    try { $owner = (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+    try { $owner = (Get-MSPFolderAcl -Path $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
     catch { return $false }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     return ($owner -in @('S-1-5-32-544', 'S-1-5-18', $me))
@@ -221,7 +233,10 @@ function Protect-MSPPrivateFolder {
     }
     # Owner Administrators, so an account that created the folder in advance cannot change it back.
     if ($sids.Count -eq 2) { $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544'))) }
-    Set-Acl -LiteralPath $Path -AclObject $acl -WhatIf:$false
+    # .NET rather than Set-Acl (see Get-MSPFolderAcl).
+    $dir = New-Object System.IO.DirectoryInfo($Path)
+    if ($PSVersionTable.PSEdition -eq 'Core') { [System.IO.FileSystemAclExtensions]::SetAccessControl($dir, $acl) }
+    else { $dir.SetAccessControl($acl) }
 }
 
 function Add-MSPPrivateFolder {

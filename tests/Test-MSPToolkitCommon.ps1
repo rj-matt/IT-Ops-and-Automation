@@ -231,6 +231,31 @@ finally {
     Remove-Item -LiteralPath $logTest -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# --- The folder checks never load Microsoft.PowerShell.Security -----------------------------
+# Get-Acl / Set-Acl would load it, and its Cert: drive makes Windows check certificate revocation
+# over the network in every run. A child session of the same PowerShell compares the module list
+# before and after a run with a log folder and a restricted results folder.
+$secTest = Join-Path ([System.IO.Path]::GetTempPath()) ('msp-sectest-{0}' -f $PID)
+$secChild = @'
+$t = [System.IO.File]::ReadAllText('{0}') -replace '(?m)^Export-ModuleMember.*$', ''
+. ([scriptblock]::Create($t))
+$env:TEMP = '{1}'; $env:TMPDIR = '{1}'
+$before = [bool](Get-Module -Name Microsoft.PowerShell.Security)
+$null = Initialize-MSPRun -ScriptName 'sec-test' -ScriptVersion '1.0.0' -CheckId 'T5' -RiskLevel 'Read-Only' 6>$null
+$folder = Join-Path '{1}' 'results'
+$null = New-Item -ItemType Directory -Path $folder -Force
+Protect-MSPResultFolder -Path $folder
+'RESULT={{0}}|{{1}}|{{2}}' -f $before, [bool](Get-Module -Name Microsoft.PowerShell.Security), [bool]$MSPRun.LogPath
+'@
+$null = New-Item -ItemType Directory -Path $secTest -Force
+try {
+    $secOut = & $psExe -NoProfile -NonInteractive -Command ($secChild -f ($modulePath -replace "'", "''"), ($secTest -replace "'", "''")) 2>&1 | Where-Object { "$_" -like 'RESULT=*' }
+    $parts = ([string]$secOut -replace '^RESULT=', '') -split '\|'
+    Assert-True 'folder checks: a log file was made' ($parts.Count -eq 3 -and $parts[2] -eq 'True') "$secOut"
+    Assert-True 'folder checks: Microsoft.PowerShell.Security not loaded by the helpers (no certificate revocation traffic)' ($parts.Count -eq 3 -and ($parts[0] -eq 'True' -or $parts[1] -eq 'False')) "$secOut"
+}
+finally { Remove-Item -LiteralPath $secTest -Recurse -Force -ErrorAction SilentlyContinue }
+
 # --- Local subnet picker with fake network cmdlets ---------------------------------------
 function global:Get-NetIPInterface { param($InterfaceIndex, $AddressFamily, $ErrorAction) [pscustomobject]@{ InterfaceMetric = 10 } }
 function global:Get-DnsClientServerAddress { param($InterfaceIndex, $ErrorAction) [pscustomobject]@{ ServerAddresses = @('192.168.1.1') } }
