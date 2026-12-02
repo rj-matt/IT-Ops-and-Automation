@@ -20,7 +20,7 @@ unchanged.
   - The tests include block hardening, quoting fuzz, the data loader, the analyzer and parity.
   - The `file://` checks cover search, tool page, source, builder, analyzer and hostile text,
     plus refusal of an altered catalog, a missing catalog chunk and an altered script chunk.
-- `Publish-Portal.ps1`: real publish of `ec999eb` from a clean worktree; 321 files verified;
+- `Publish-Portal.ps1`: real publish of `20c074a` from a clean worktree; 321 files verified;
   refusals checked. The launcher was checked from disk: current, incomplete, `?previous=1`.
 - Toolkit harness 2.14.0: 148 steps, 48 passed, 9 failed, 91 not run. The 9 failures are the same known container failures as before (`sandbox-harness-run-2026-11-27.md`). Runtime result files still validate with `Test-MSPResultSchema.ps1` 1.0.1.
 - The published preview, checked in a browser: Results Analyzer with the samples. No network request while filtering and copying for the ticket.

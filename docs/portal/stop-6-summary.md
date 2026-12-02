@@ -1,6 +1,6 @@
 # Automation Hub: review stop 6 (2026-11-30): release packaging and the remaining surfaces
 
-Branch `feature/automation-hub`, local only, commits `d4bb676` to the commit that adds this file.
+Branch `feature/automation-hub`, local only, commits `50f8070` to the commit that adds this file.
 Nothing has been pushed, published to SharePoint, deployed, provisioned or requested. The
 existing SharePoint script library is untouched. Visibility, ownership, DNS and tenant settings
 are unchanged. No approval was recorded; `approvals.yml` is still empty. No signing credentials
@@ -33,13 +33,15 @@ exist.
   (including the four reference pages, the analyzer summary and comparison, and that no data
   file is a script).
 - `Test-PublishPortal.ps1`: 34 passed.
-- Real local publishes (Publish-Portal 1.1.x) of `d4bb676` and `d0eeb74` into a test folder:
+- Real local publishes (Publish-Portal 1.1.x) of `50f8070` and `487abd7` into a test folder:
   323 files each verified, `Scripts` mirrored, `-Verify` OK. Launcher from disk: current,
   incomplete (catalog missing), altered catalog, `?previous=1` with the stale banner; rollback;
   revoking the current release refused; revoke; a leftover copy of the revoked release showed
   only the notice.
 - Real local publish with 1.2.0: see the results recorded below.
 - Toolkit harness: see below.
+
+*Commit IDs were updated on 2026-12-02, after the branch was rebased and its history rewritten to remove product names (ADR-23). The local test publishes above ran on the same commits under their earlier IDs.*
 
 ## Not verified here
 
