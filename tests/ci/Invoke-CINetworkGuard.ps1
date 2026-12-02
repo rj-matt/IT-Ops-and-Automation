@@ -55,7 +55,7 @@
 .NOTES
     Risk Level    : Changes firewall and audit settings: GitHub Actions runners only (refuses elsewhere)
     Exit code     : 0 when the step passed, 1 otherwise
-    Version       : 1.3.0
+    Version       : 1.3.1
 #>
 [CmdletBinding()]
 param(
@@ -164,7 +164,10 @@ switch ($Action) {
         $null = New-NetFirewallRule -DisplayName ('{0}: ICMPv6 echo' -f $group) -Group $group -Direction Outbound -Action Block -Protocol ICMPv6 -IcmpType 128 -Profile Any
         $null = & auditpol.exe /set /subcategory:$auditGuid /failure:enable
         if ($LASTEXITCODE -ne 0) { Write-Host 'auditpol failed: blocked connections would not be logged.' -ForegroundColor Red; exit 1 }
-        $null = & wevtutil.exe sl $dnsLog /e:true
+        # 256 MB: the log's default size is too small for a full harness run. Every lookup writes
+        # several events; when the log wrapped, the oldest lookups were lost and their (exempt)
+        # revocation connections showed up with no name.
+        $null = & wevtutil.exe sl $dnsLog /e:true /ms:268435456
         if ($LASTEXITCODE -ne 0) { Write-Host 'wevtutil failed: name lookups would not be recorded.' -ForegroundColor Red; exit 1 }
         Clear-DnsClientCache
         @{ Started = (Get-Date).ToString('o'); Programs = $programs } | ConvertTo-Json | Set-Content -LiteralPath $state -Encoding UTF8
@@ -200,6 +203,12 @@ switch ($Action) {
         if (-not $s.Baseline) { Write-Host 'No baseline: Start and Canary did not run.' -ForegroundColor Red; exit 1 }
         $rc = 0
         $resolved = Get-ResolvedName -Since ([datetime]$s.Started)
+        # If the DNS Client log no longer reaches back to the start, names may be missing: say so,
+        # so a connection with no recorded name is not mistaken for one that had no lookup.
+        $oldest = Get-WinEvent -LogName $dnsLog -Oldest -MaxEvents 1 -ErrorAction SilentlyContinue
+        if ($oldest -and $oldest.TimeCreated -gt [datetime]$s.Started) {
+            Write-Host ('Note: the DNS Client log wrapped; its oldest event is from {0:HH:mm:ss}, after the guard started ({1:HH:mm:ss}). Earlier names were lost.' -f $oldest.TimeCreated, [datetime]$s.Started) -ForegroundColor Yellow
+        }
         $all = @(Get-BlockedConnection -Since ([datetime]$s.Baseline) -Program $s.Programs -Resolved $resolved)
         $revocationOnly = @($all | Where-Object { $_.Exempt -eq 'Revocation' })
         if ($revocationOnly.Count -gt 0) {
