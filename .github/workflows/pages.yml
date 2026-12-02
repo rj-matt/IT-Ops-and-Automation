@@ -1,0 +1,84 @@
+# Publishes Automation Hub to GitHub Pages (decision register ADR-53).
+#
+# Runs only when a maintainer chooses to publish: a version tag (v*) is pushed, or the workflow is
+# started by hand (Actions > Publish portal > Run workflow, choosing a tag or branch). Commits are
+# never published automatically. Free for a public repository.
+#
+# The site is the same portable build that is opened from disk, built with every check
+# (npm run check). Draft workflows are never published: AH_INCLUDE_DRAFTS is not set, and the
+# build is refused if its catalog contains one.
+#
+# One-time setup by the repository owner: Settings > Pages > Build and deployment > Source:
+# "GitHub Actions".
+
+name: Publish portal
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the catalog reads git history and tags (version history, release membership)
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: portal/.nvmrc
+
+      - name: Install (lockfile only)
+        run: npm ci --no-audit --no-fund
+
+      - name: Catalog, typecheck, tests, build, file:// checks
+        env:
+          POWERSHELL_TELEMETRY_OPTOUT: '1'
+        run: npm run check
+
+      - name: Refuse unreviewed workflows and development builds
+        run: |
+          node -e '
+            const c = require("./dist/catalog.json");
+            const drafts = c.symptoms.filter((w) => !w.reviewed).length;
+            if (drafts) { console.error(drafts + " draft workflow(s) in the build: not published"); process.exit(1); }
+            if (c.release.dirty) { console.error("build from uncommitted changes: not published"); process.exit(1); }
+            console.log("release " + c.release.id + ": no drafts");
+          '
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: portal/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
