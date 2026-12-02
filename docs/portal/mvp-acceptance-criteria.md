@@ -1,6 +1,7 @@
 # Automation Hub: readiness criteria (three gates)
 
-Version 3, updated 2026-11-30. ADR numbers refer to `decision-register.md`.
+Version 4, updated 2026-11-30 (stop 6). All manual tests referred to here are in
+`technician-testing-guide.md`, with the gate each one blocks; none has been run. ADR numbers refer to `decision-register.md`.
 
 | Gate | Meaning |
 |---|---|
@@ -48,8 +49,8 @@ In **Now**: ✓ met on `feature/automation-hub`, ◐ partly, ✗ not met.
 |---|---|---|---|---|---|
 | AC-20 | Block hardening (ADR-20): private folder, exit code to the caller, size shown, no `-EncodedCommand`; tested for real | ● | ● | ● | ✓ automated (bash, pwsh); Windows ACL is a hand test |
 | AC-21 | **Cleanup is best effort.** Verified after a normal end, a script error, TERM and Ctrl+C. What can remain after a killed process, reboot or power loss is recorded, not required | ● | ● | ● | ✓ automated; hand tests D-1 to D-3 open |
-| AC-22 | The acceptance checklist has passed for each method offered, in each environment where it is offered. Untested methods or environments stay restricted | – | Pilot scope | All offered | ✗ (blocks held back on every platform) |
-| AC-23 | The RMM platforms and endpoint security products in use are confirmed or ruled out, with versions. Findings recorded | – | Those used in the pilot | All in use | ✗ all unconfirmed |
+| AC-22 | The delivery checks (`technician-testing-guide.md`, section 9) have passed for each method offered, in each environment where it is offered. Untested methods or environments stay restricted | – | Pilot scope | All offered | ✗ (blocks held back on every platform) |
+| AC-23 | The RMM platforms and endpoint security products in use are confirmed, with versions, and findings recorded. Product names are kept out of the public repository and site | – | Those used in the pilot | All in use | ✗ all unconfirmed |
 | AC-24 | Endpoint security results recorded per method; **no exclusions added** (ADR-24) | – | ● | ● | ✗ |
 | AC-25 | **Transfer integrity:** blocks and packages carry SHA-256 checks, labelled "transfer integrity only" | ● | ● | ● | ✓ |
 
@@ -60,19 +61,22 @@ In **Now**: ✓ met on `feature/automation-hub`, ◐ partly, ✗ not met.
 | AC-30 | **No transmission of imported data, same-origin included:** app-wide CSP `connect-src 'none'` (plus worker, frame and form restrictions), no network API in the source (test), content-addressed chunk loading only. Checked once by hand in the browser's network panel | ● | ● | ● | ◐ automated checks pass; network-panel check by hand open |
 | AC-31 | Malformed, empty, non-JSON, oversized, unsupported-schema, missing-field, unknown-field and partial-run files each give a clear message, no crash, and readable data is still shown | ● | ● | ● | ✓ |
 | AC-32 | Imported strings are never rendered as HTML (hostile fixture; page test; `file://` check) | ● | ● | ● | ✓ |
-| AC-33 | The PowerShell validator and the portal agree on every fixture (verdict and errors). Fixtures are synthetic and labelled | ● | ● | ● | ✓ 11 fixtures |
+| AC-33 | The PowerShell validator and the portal agree on every fixture (verdict and errors). Fixtures are synthetic and labelled | ● | ● | ● | ✓ 12 fixtures |
+| AC-34 | Overall summary, findings grouped by severity, per-file passed / failed / skipped / unknown counts, partial results marked, evidence and raw file as text, copyable ticket summary, related tools (drafts labelled), before/after for two results of the same tool on the same device. **Only what the files contain:** counts and status changes by finding Id, with the comparison's limits stated; no cause or conclusion is inferred | ● | ● | ● | ✓ (unit, page and `file://` tests) |
+| AC-35 | Analyzer checked on real-format results from test devices (AN-2) and, for production, from each RMM in use (AN-3) | ● AN-2 | ● | ● | ✗ hand tests |
 
 ## 4. Portable build, distribution and releases
 
 | ID | Criterion | Demo | Pilot | Prod | Now |
 |---|---|---|---|---|---|
-| AC-40 | One build works from `file://` and on a web host. Navigation, search, catalog, source, downloads, Command Builder and Results Analyzer work offline; no external dependency (`check-offline.ts`) | ● | ● | ● | ✓ 15 checks |
-| AC-41 | Every chunk is verified before use. A partly synchronized or altered release is refused with a message, and the launcher offers the previous release | ● | ● | ● | ✓ automated; hand test S-5 open |
+| AC-40 | One build works from `file://` and on a web host. Navigation, search, catalog, source, downloads, Command Builder and Results Analyzer work offline; no external dependency (`check-offline.ts`) | ● | ● | ● | ✓ 21 checks, including all reference pages |
+| AC-41 | Every chunk is verified before use, and **no data file runs as code** (ADR-49). A partly synchronized or altered release is refused with a message, and the launcher offers the previous release | ● | ● | ● | ✓ automated and on two real local releases; hand test S-5 open |
 | AC-42 | Clear version identification: release id in the footer, paste blocks and the folder name; "Unsigned build" while unsigned | ● | ● | ● | ✓ |
-| AC-43 | Publishing builds only from a clean commit with all checks passing, never into a Git working copy, and writes the pointer last (`Publish-Portal.ps1`) | ● | ● | ● | ✓ local |
+| AC-43 | One documented command publishes a chosen commit: built in a clean worktree with all checks passing, never into a Git working copy, never with draft workflows, pointer written last; release metadata, notes and manifest; `-Verify` (`Publish-Portal.ps1`) | ● | ● | ● | ✓ local (34 tests; two real releases); RP-1 on Windows open |
 | AC-44 | Published to the agreed SharePoint folder. Technicians can read it, only maintainers can write, and people outside the group cannot open it (ADR-34; S-1). Opens in Edge and Chrome on managed devices (S-2). Files On-Demand and offline work (S-3) | – | ● | ● | ✗ awaiting permission |
 | AC-45 | **Release authenticity:** a signed manifest verified by the build (ADR-25). Not claimed by unsigned builds | – | – | ● | ✗ (no signing infrastructure, by decision) |
-| AC-46 | Superseded releases stay available but are not the default; a revoked release offers nothing and says why (ADR-26) | – | ◐ superseded only | ● | ◐ superseded kept (pruned after 5); revocation not built |
+| AC-46 | Superseded releases stay available but are not the default, and say so when opened; rollback to a published release; a revoked release offers nothing and says why (ADR-26). Limits documented: revocation does not remove synchronized or copied files (`release-security.md`) | – | ● | ● | ✓ local (unsigned record); S-8 open |
+| AC-48 | The existing SharePoint script library is not moved, renamed or changed; scripts stay browsable in `Automation Hub/Scripts`, generated from the same release (ADR-50) | – | ● | ● | ✓ local mirror; S-7 open |
 | AC-47 | Maintainers' Git working copies are outside OneDrive (ADR-45) | – | ● | ● | ✗ the existing copy is in a synchronized folder |
 
 ## 5. CI and validation
@@ -89,7 +93,7 @@ In **Now**: ✓ met on `feature/automation-hub`, ◐ partly, ✗ not met.
 |---|---|---|---|---|---|
 | AC-60 | Maintainers designated; each pilot tool has a **pilot** approval for its version, platform and context | – | ● | – | ✗ |
 | AC-61 | Each tool offered for customer use has a **production** approval with an organizational reference | – | – | ● | ✗ |
-| AC-62 | Procedures written for: <ul><li>publishing a release, and rolling back by republishing the previous commit</li><li>approving and revoking</li><li>adding and removing technicians (folder permissions)</li><li>signing-key custody (once it exists)</li></ul> | Publishing | + permissions, approvals | All | ◐ publishing and approvals written |
+| AC-62 | Procedures written for: <ul><li>publishing a release, rolling back (`-Rollback`) and revoking (`-Revoke`)</li><li>approving and revoking</li><li>adding and removing technicians (folder permissions)</li><li>signing-key custody (once it exists)</li></ul> | Publishing | + permissions, approvals | All | ◐ publishing, rollback, revocation and approvals written |
 | AC-63 | Fallbacks written and one exercised: <ul><li>CI allowance exhausted: local validation</li><li>a release incomplete on a PC: the launcher offers the previous release</li><li>the published folder unavailable: open a release folder directly from a local copy</li></ul> | Written | Written + one exercised | Written + exercised | ◐ written; launcher fallback tested locally |
 | AC-64 | A pilot of two weeks or more with 2–3 named technicians on real tickets, using approved tools. Issues logged, production blockers closed, owner sign-off | – | – | ● | ✗ |
 
@@ -97,11 +101,11 @@ In **Now**: ✓ met on `feature/automation-hub`, ◐ partly, ✗ not met.
 
 | ID | Criterion | Demo | Now |
 |---|---|---|---|
-| AC-70 | A scripted walkthrough with synthetic data only: <ul><li>find a tool</li><li>read its validation, release and approval</li><li>build a command</li><li>see why a method is held back</li><li>analyze sample results (`#/analyzer?samples=1`)</li><li>open the published copy from a test folder with its launcher</li></ul> | ● | ◐ every piece works; the script and the remaining surfaces (step 5) are not done |
+| AC-70 | A scripted walkthrough with synthetic data only: <ul><li>find a tool</li><li>read its validation, release and approval</li><li>build a command</li><li>see why a method is held back</li><li>analyze sample results (`#/analyzer?samples=1`)</li><li>open the published copy from a test folder with its launcher</li></ul> | ● | ◐ every piece works; the walkthrough script is next (after review) |
 | AC-71 | Demonstration material labels synthetic data and unsigned builds as such, and shows no production approval | ● | ✓ |
-| AC-72 | Runbooks, Diagnostic Workflows, Compatibility Matrix and Changelog: built from repository data; drafts visibly marked and never shown as approved guidance (ADR-39) | ● | ✗ step 5 |
+| AC-72 | Runbooks, Diagnostic Workflows, Compatibility Matrix and Changelog: built from repository data; drafts visibly marked and never shown as approved guidance (ADR-39, 51) | ● | ✓ |
 
 ## Dependencies on organizational decisions (ADR-47)
 
-AC-02 to AC-05, AC-23, AC-24, AC-44, AC-45, AC-47 and AC-60 to AC-64 need an organizational
+AC-02 to AC-05, AC-23, AC-24, AC-44, AC-45, AC-47, AC-48 and AC-60 to AC-64 need an organizational
 decision, a permission, or company-owned resources. None of them blocks the demonstration gate.
