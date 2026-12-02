@@ -104,7 +104,7 @@ rename or change the existing SharePoint script library for these tests.
 
 ## 7. RMM execution
 
-Candidate products, **all unconfirmed**: the RMM platforms in use (not named here). Test only the
+Products are not named here (the repository is public). Test only the
 products the organization confirms are in use, each with Windows and macOS/Linux agents. No RMM
 API integration is involved. Record measured limits under `rmmPlatforms[].limits`.
 
@@ -120,7 +120,7 @@ API integration is involved. Record measured limits under `rmmPlatforms[].limits
 
 ## 8. Endpoint security
 
-Candidate products, **unconfirmed**: the products in use (not named here). Test only what the device
+Products are not named here (the repository is public). Test only what the device
 actually runs, with the policy as deployed. Never add an exclusion: a blocked method stays
 restricted on that platform.
 

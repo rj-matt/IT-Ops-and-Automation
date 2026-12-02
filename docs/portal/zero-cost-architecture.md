@@ -173,7 +173,7 @@ deleted.
 | SharePoint (option D) | Already paid (Microsoft 365) | $0 | $0 | Storage quota |
 | Signing: OpenSSH | Free | $0 | $0 | Key custody is a process, not a cost |
 | npm packages, Node, PowerShell, ShellCheck, PSScriptAnalyzer | Free (open source) | $0 | $0 | None |
-| RMM platforms (the RMM platforms in use (not named here)) | Already paid | $0 | $0 | No API integration. Acceptance tests use existing consoles |
+| RMM platforms in use | Already paid | $0 | $0 | No API integration. Acceptance tests use existing consoles |
 | Maintainer time | Staff time | Not a purchase | Not a purchase | Out of scope for this constraint; the work estimate is for the organization to weigh |
 
 ## 4. Contingency plan (a free service becomes unavailable)
@@ -211,7 +211,7 @@ Technicians download it and open `index.html`. Updates are manual, one zip per r
 | 6 | May the repository move to a Bay Computing GitHub organization (Free) before it becomes private? Who are its owners? | No personally owned infrastructure | Yes, before the pilot |
 | 7 | Who are the designated repository maintainers (approvals and release signing)? | Approvals, signing | Yes |
 | 8 | Who gives organizational approval for production use, and what reference is recorded (change ticket, email)? | Production approvals | Before production |
-| 9 | Which RMM platforms and versions are in active use: the RMM platforms in use (not named here)? | Acceptance tests | Yes (step 2) |
+| 9 | Which RMM platforms and versions are in active use (recorded outside the public repository)? | Acceptance tests | Yes (step 2) |
 | 10 | Which endpoint security products are deployed (recorded outside the public repository), and who may review their alerts during acceptance tests? No exclusions will be requested | Acceptance tests | Yes (step 2) |
 | 11 | Where may the release signing key be stored (company password manager)? | Signing | Yes (step 4) |
 | 12 | Is Entra ID P1 available? Not required by any option above; it would allow "assignment required" with group assignment as an extra layer | Optional | No |
