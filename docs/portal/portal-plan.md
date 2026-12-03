@@ -332,10 +332,6 @@ environment to deploy from `main`.
 
 ## 8. Decisions needed
 
-- **D1 – Handover.** This session can read the repo but not push. Also, your `CLAUDE.md` says
-  "Do not push" and forbids any AI attribution in commits. Options: (a) you grant push access
-  and approve pushing the `portal` branch (commits follow `CLAUDE.md`, no attribution lines),
-  (b) I deliver a patch / bundle file for you to apply.
 - **D2 – Touch existing tooling?** Exclude `portal/` in `Invoke-ToolkitTests.ps1`,
   `Sync-MSPEmbeddedHelper.ps1` and `Build-Release.ps1` (+ its test). Recommended: yes.
   Without it, a local `npm install` makes the harness scan `node_modules`, and any `.ps1` under

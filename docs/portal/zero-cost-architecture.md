@@ -48,7 +48,7 @@ can put authentication in front of every path is suitable.
 
 **Not evaluated in depth:**
 - GitHub Pages: private-repository Pages with access control needs GitHub Enterprise Cloud (paid), and public Pages would expose everything.
-- Netlify and Vercel: their site-wide authentication is on paid plans (not re-verified this session).
+- Netlify and Vercel: their site-wide authentication is on paid plans (not re-verified).
 
 ### Recommendation
 
