@@ -82,7 +82,7 @@ The name is still in the repository's Git history.
 
 ## Tests
 
-- `Sync-MSPEmbeddedHelper.ps1 -Check`: 162 matching, 0 problems.
+- `Sync-MSPEmbeddedHelper.ps1 -Check`: 54 matching, 0 problems.
 - Harness on Linux (container, running as root), passive: 147 steps, 47 passed, 9 failed, 91 not
   run. The bash helper unit tests and the embedded-helper check pass. The 9 failures come from
   running as root in a container (per-user proxy checks, the root profile, no `timedatectl`, B4
