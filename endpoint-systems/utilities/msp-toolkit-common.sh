@@ -40,7 +40,7 @@
 #
 # Risk Level    : Read-Only (defining functions has no side effects)
 # Prerequisites : bash 3.2+ | root: No | Dependencies: none beyond the OS
-# Version       : 1.4.0
+# Version       : 1.4.1
 
 #region MSPHelper:Core
 # --- Run state ------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ msp_csv_field() {
 }
 
 msp_id_part() {
-    # "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match ConvertTo-MSPIdPart.
+    # "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match ConvertTo-MSPIdPart.
     local part
     part=$(printf '%s' "${1-}" | LC_ALL=C sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
     [ -n "$part" ] || part='General'

@@ -22,7 +22,7 @@
     RMM mode only: allow the ping sweep and name lookups. Without it, RMM mode runs as -Passive.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -69,7 +69,7 @@
     Scope         : The local IPv4 subnet of the active adapter only. Prints scope before sending anything.
     Risk Level    : Read-Only -- sends ICMP echo (ping) and ARP to local addresses; changes nothing.
     Prerequisites : Windows PowerShell 5.1 | Admin: No | Modules: built-in only (NetTCPIP)
-    Version       : 1.3.1
+    Version       : 1.3.2
     Limitations   : Devices that are asleep, on a separate guest/IoT network, or on another
                     subnet are not seen. Vendor is a hint from a small table; "Unknown" does not
                     mean malicious. Phones/tablets often use private (randomized) MAC addresses,
@@ -92,7 +92,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Net
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Net | SHA256: 726cf042694283e53fa64993bac5a59e5dd14d46859aec7fc2e0483719953cbf
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Net | SHA256: 658a2a3fea10ba63b70624a8ef2ae42e7478a5546cd0336fb4945bb94f3ccfbb
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -557,7 +557,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1745,7 +1745,7 @@ function Get-MSPMacVendor {
 #endregion MSPHelper:Net
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.3.1'
+$ScriptVersion = '1.3.2'
 Initialize-MSPRun -ScriptName 'Get-HomeNetworkMap' -ScriptVersion $ScriptVersion -CheckId 'A2' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Local network device map (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

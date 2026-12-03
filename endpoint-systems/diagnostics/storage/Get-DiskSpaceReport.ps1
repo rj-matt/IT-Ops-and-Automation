@@ -35,7 +35,7 @@
     How many of the largest folders to list for each place (5-50, default 10).
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -58,7 +58,7 @@
     Prerequisites : Windows 10/11 or Server 2016+ | Windows PowerShell 5.1 or PowerShell 7 |
                     Admin: No (administrator measures Windows' own temp, Delivery Optimization and
                     error-report folders completely, and other users' Recycle Bins)
-    Version       : 1.2.1
+    Version       : 1.2.2
     Limitations   : Folder sizes count file sizes (not space on disk: compressed and sparse files
                     and hard links are counted at their full size). OneDrive files that are online
                     only count as their full size too. A folder walk stopped by the time limit is
@@ -75,7 +75,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 1eaa25bba7aa5fb2d75e6020d2abc7f362db758b0c88ca72e1b8a2235ef5f9d2
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 9e0b63ff1d1235033dde6fd5c904e9e6b707979ab7fa3453cb62aaa07fc03eb7
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -540,7 +540,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1010,7 +1010,7 @@ function Complete-MSPRun {
 #endregion MSPHelper:Core
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.2.1'
+$ScriptVersion = '1.2.2'
 Initialize-MSPRun -ScriptName 'Get-DiskSpaceReport' -ScriptVersion $ScriptVersion -CheckId 'B5' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Disk space: volumes, largest folders, reclaimable space, disk health (read-only; deletes nothing)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

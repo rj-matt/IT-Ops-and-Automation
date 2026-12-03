@@ -35,7 +35,7 @@
     it a non-interactive run changes nothing.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -67,7 +67,7 @@
     Prerequisites : Windows PowerShell 5.1 | Admin: Yes for changes (No for -WhatIf) | Modules: built-in only
     Exit codes    : 0 changes made and checked (or -WhatIf); 1 nothing changed (not admin, not
                     confirmed, non-interactive without -Force); 2 a step failed (see findings)
-    Version       : 2.2.1
+    Version       : 2.2.2
     Limitations   : Does not repair Windows component store corruption (use DISM /RestoreHealth
                     and sfc /scannow for that). Group Policy or security software that blocks the
                     update services is reported, not changed.
@@ -82,7 +82,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Updates,Change
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates,Change | SHA256: 1bea09cb4ce3c38bed61a83a4df611aaf80e335201b7a4fcacac94717c7c7f54
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates,Change | SHA256: c3f0ad7eb6c45724caf0bb565c9f5a38170ce6b5639efa61f359ede24864bb7b
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -547,7 +547,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1189,7 +1189,7 @@ function Confirm-MSPChange {
 #endregion MSPHelper:Change
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '2.2.1'
+$ScriptVersion = '2.2.2'
 # Read -WhatIf into our own flag, then switch it off so it cannot reach the log writes and
 # module loading. The dry run prints its own "What if:" lines with Write-MSPWhatIf.
 $dryRun = [bool]$WhatIfPreference

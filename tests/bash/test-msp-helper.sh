@@ -94,7 +94,7 @@ check_eq 'csv: comma kept inside quotes' '"a,b"' "$(msp_csv_field 'a,b')"
 check_eq 'csv: empty' '""' "$(msp_csv_field '')"
 
 # --- msp_id_part ----------------------------------------------------------------------------
-check_eq 'id: spaces and colon' 'Remote-access-tool-Kaseya' "$(msp_id_part 'Remote-access tool: Kaseya')"
+check_eq 'id: spaces and colon' 'Remote-access-tool-TeamViewer' "$(msp_id_part 'Remote-access tool: TeamViewer')"
 check_eq 'id: leading/trailing symbols' 'Wi-Fi' "$(msp_id_part '  (Wi-Fi)  ')"
 check_eq 'id: empty becomes General' 'General' "$(msp_id_part '')"
 check_eq 'id: only symbols becomes General' 'General' "$(msp_id_part '!!!')"
@@ -392,7 +392,7 @@ if [ -n "$EMIT_DIR" ]; then
     printf ']\n' >>"$cases_file"
     # ID cases: "input<TAB>bash result" per line, compared with ConvertTo-MSPIdPart.
     : >"$EMIT_DIR/id-cases.txt"
-    for s in 'Remote-access tool: Kaseya' '  (Wi-Fi)  ' '' '!!!' 'café ok' 'AA:BB:CC:00:11:22' 'Firewall / stealth mode'; do
+    for s in 'Remote-access tool: TeamViewer' '  (Wi-Fi)  ' '' '!!!' 'café ok' 'AA:BB:CC:00:11:22' 'Firewall / stealth mode'; do
         printf '%s\t%s\n' "$s" "$(msp_id_part "$s")" >>"$EMIT_DIR/id-cases.txt"
     done
     # Vendor cases: "MAC<TAB>Vendor|Hint|true/false" for every table entry plus edge cases,

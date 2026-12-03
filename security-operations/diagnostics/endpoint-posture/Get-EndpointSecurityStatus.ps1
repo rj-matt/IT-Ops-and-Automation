@@ -34,7 +34,7 @@
     for domain PCs.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -58,7 +58,7 @@
     Risk Level    : Read-Only -- reads settings only; nothing is changed, installed or enabled.
     Prerequisites : Windows PowerShell 5.1 | Admin: No (optional: adds TPM and authoritative
                     BitLocker/SMBv1 results) | Modules: built-in only | Permissions: local user
-    Version       : 2.3.1
+    Version       : 2.3.2
     Limitations   : Pending updates come from Windows' last update scan (date shown), not a live
                     search; use Get-WindowsUpdateCompliance.ps1 for a live check. Third-party
                     antivirus is detected via Windows Security Center only. Not an EDR.
@@ -71,7 +71,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Updates,LocalAdmin
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates,LocalAdmin | SHA256: 6d839b2b6bf4765fb2f0067ad9ac8403683cd7a6c0e8e9c2ca0391b4a341f124
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates,LocalAdmin | SHA256: f53278a649e916ce6c7523e6da7aa75cb56fedfffb35e1690336f788dbaeeea1
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -536,7 +536,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1149,7 +1149,7 @@ function Get-MSPLocalAdminMember {
 #endregion MSPHelper:LocalAdmin
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '2.3.1'
+$ScriptVersion = '2.3.2'
 Initialize-MSPRun -ScriptName 'Get-EndpointSecurityStatus' -ScriptVersion $ScriptVersion -CheckId 'A1' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Endpoint security posture (read-only)'
 

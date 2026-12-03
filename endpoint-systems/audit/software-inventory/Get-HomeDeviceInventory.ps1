@@ -24,7 +24,7 @@
     administrators, Guest and the built-in Administrator are in Get-EndpointSecurityStatus.ps1.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -50,8 +50,8 @@
     .\Get-HomeDeviceInventory.ps1
 
 .EXAMPLE
-    .\Get-HomeDeviceInventory.ps1 -ApprovedRemoteTool 'Kaseya','ScreenConnect' -OutputPath C:\Temp\Audit
-    Approves Kaseya and ScreenConnect for this run instead of the approved-remote-tools.txt list.
+    .\Get-HomeDeviceInventory.ps1 -ApprovedRemoteTool 'ScreenConnect','TeamViewer' -OutputPath C:\Temp\Audit
+    Approves ScreenConnect and TeamViewer for this run instead of the approved-remote-tools.txt list.
 
 .NOTES
     Purpose       : Know what this PC is, who uses it, and what is installed on it.
@@ -59,7 +59,7 @@
     Scope         : Local computer only. No network scanning.
     Risk Level    : Read-Only -- reads WMI/CIM, registry and the process list; changes nothing.
     Prerequisites : Windows PowerShell 5.1 | Admin: No (Yes for -IncludeOtherUsers) | Modules: built-in only
-    Version       : 1.3.1
+    Version       : 1.3.2
     Limitations   : Microsoft Store apps and portable programs that are not running are not
                     listed. "Last logon" for local accounts comes from Windows and can be blank
                     for accounts that sign in with a Microsoft/Entra account; profile "last used"
@@ -78,7 +78,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,LocalAdmin,Software
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,LocalAdmin,Software | SHA256: 18ca2d55f943e933ff0ae9129e264066a0ed6ff18c75bc0480650a79eae0eafa
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,LocalAdmin,Software | SHA256: 8dea57c93c23562135c10c363dfd7eac497f8fd84750b25cdb4ff43d25f26729
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -543,7 +543,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1130,7 +1130,7 @@ function Get-MSPInstalledSoftware {
 #endregion MSPHelper:Software
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.3.1'
+$ScriptVersion = '1.3.2'
 Initialize-MSPRun -ScriptName 'Get-HomeDeviceInventory' -ScriptVersion $ScriptVersion -CheckId 'A8' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Device, user and software inventory (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

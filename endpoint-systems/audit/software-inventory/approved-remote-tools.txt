@@ -10,4 +10,5 @@
 #
 # Only add tools the MSP itself deploys. A client's own tool is confirmed per audit
 # with -ApprovedRemoteTool, not here.
-Kaseya
+#
+# Empty by default: add the MSP's own RMM and remote-access tools here, one per line.

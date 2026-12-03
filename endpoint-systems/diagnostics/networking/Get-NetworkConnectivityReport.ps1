@@ -36,7 +36,7 @@
     RMM mode only: run the connection tests. Without it, RMM mode runs as -Passive.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -62,7 +62,7 @@
                     nothing and sends no credentials.
     Prerequisites : Windows PowerShell 5.1 | Admin: No | Modules: built-in only (NetAdapter,
                     NetTCPIP, DnsClient, VpnClient)
-    Version       : 2.1.1
+    Version       : 2.1.2
     Limitations   : IPv4 only. A gateway that ignores ping is reported as a warning, not a
                     failure, when later layers work. Endpoint tests show reachability, not that
                     a sign-in works. macOS/Linux version: get-network-connectivity-report.sh.
@@ -79,7 +79,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 1eaa25bba7aa5fb2d75e6020d2abc7f362db758b0c88ca72e1b8a2235ef5f9d2
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 9e0b63ff1d1235033dde6fd5c904e9e6b707979ab7fa3453cb62aaa07fc03eb7
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -544,7 +544,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1014,7 +1014,7 @@ function Complete-MSPRun {
 #endregion MSPHelper:Core
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '2.1.1'
+$ScriptVersion = '2.1.2'
 Initialize-MSPRun -ScriptName 'Get-NetworkConnectivityReport' -ScriptVersion $ScriptVersion -CheckId 'B2' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Layered connectivity test with the first failing layer (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

@@ -29,7 +29,7 @@
     Administrators unused for this many days are flagged (14-3650, default 90).
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -50,7 +50,7 @@
                     details are not looked up in the domain).
     Risk Level    : Read-Only -- reads local accounts, group membership and policy; changes nothing.
     Prerequisites : Windows PowerShell 5.1 | Admin: No | Modules: built-in only
-    Version       : 1.1.1
+    Version       : 1.1.2
     Limitations   : Members of nested domain groups are not expanded. Last sign-in and password
                     dates are known for local accounts only. macOS/Linux version:
                     get-local-admin-report.sh (same check names).
@@ -65,7 +65,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,LocalAdmin
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,LocalAdmin | SHA256: c1074efb7e01e807107782cffbf2d44ca05e081510e7a026ef3e337f41a35a96
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,LocalAdmin | SHA256: 8b5fe7cc036183c4972dca23ed587488f7cec7bb08b9e81d0703445adb725363
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -530,7 +530,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1059,7 +1059,7 @@ function Get-MSPLocalAdminMember {
 #endregion MSPHelper:LocalAdmin
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.1.1'
+$ScriptVersion = '1.1.2'
 Initialize-MSPRun -ScriptName 'Get-LocalAdminReport' -ScriptVersion $ScriptVersion -CheckId 'E1' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Local administrators and their accounts (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

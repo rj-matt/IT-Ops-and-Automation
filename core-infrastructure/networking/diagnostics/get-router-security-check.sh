@@ -51,7 +51,7 @@
 #                 (GetExternalIPAddress, GetGenericPortMappingEntry). No logins, no password
 #                 guessing, no settings changed.
 # Prerequisites : macOS 12+ or Linux | bash 3.2+ | root: No | curl; perl for UPnP
-# Version       : 1.1.1
+# Version       : 1.1.2
 # Limitations   : Cannot see settings behind the admin login (the checklist covers them).
 #                 Routers managed only by an app may have no admin page. A router can have UPnP
 #                 on but not answer SSDP. Cannot test what is reachable from the internet.
@@ -61,7 +61,7 @@ MSP_SCRIPT_FILE=$0
 
 #region MSPToolkit (generated) Sections=Core,Net
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Net | SHA256: 11ff98965c2ad1ad0e9bbb108269f1dd88b35bbeeb9868683af8b6bbec3df476
+# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Net | SHA256: cf4abb75e91cfead19658efff7c2b1ebc54631793f500a0245b677cddbec69aa
 #region MSPHelper:Core
 # --- Run state ------------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -261,7 +261,7 @@ msp_csv_field() {
 }
 
 msp_id_part() {
-    # "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match ConvertTo-MSPIdPart.
+    # "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match ConvertTo-MSPIdPart.
     local part
     part=$(printf '%s' "${1-}" | LC_ALL=C sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
     [ -n "$part" ] || part='General'
@@ -1871,7 +1871,7 @@ msp_mac_vendor() {
 #endregion MSPHelper:Net
 #endregion MSPToolkit (generated)
 
-SCRIPT_VERSION='1.1.1'
+SCRIPT_VERSION='1.1.2'
 OUTPUT=''
 SKIP_PROMPT=0
 EXPECTED_DNS=''

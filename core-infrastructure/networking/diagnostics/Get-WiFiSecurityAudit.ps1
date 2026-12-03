@@ -21,7 +21,7 @@
     script never changes the setting.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -46,7 +46,7 @@
     Risk Level    : Read-Only -- reads Wi-Fi status only. Never reads or shows Wi-Fi passwords; changes nothing.
     Prerequisites : Windows PowerShell 5.1 | Admin: No | Modules: none (uses netsh) |
                     Wi-Fi adapter with WLAN AutoConfig service running
-    Version       : 1.2.1
+    Version       : 1.2.2
     Limitations   : netsh output is parsed in English; on other display languages some fields
                     may show as unknown. Nearby networks come from Windows' last scan, not a
                     new active scan. Cannot verify router-side settings (WPS, guest isolation):
@@ -62,7 +62,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 1eaa25bba7aa5fb2d75e6020d2abc7f362db758b0c88ca72e1b8a2235ef5f9d2
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 9e0b63ff1d1235033dde6fd5c904e9e6b707979ab7fa3453cb62aaa07fc03eb7
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -527,7 +527,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -997,7 +997,7 @@ function Complete-MSPRun {
 #endregion MSPHelper:Core
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.2.1'
+$ScriptVersion = '1.2.2'
 Initialize-MSPRun -ScriptName 'Get-WiFiSecurityAudit' -ScriptVersion $ScriptVersion -CheckId 'A3' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Wi-Fi security audit (read-only; passwords are never read)'
 

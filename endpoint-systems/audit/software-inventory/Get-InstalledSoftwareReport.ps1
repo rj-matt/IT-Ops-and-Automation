@@ -29,7 +29,7 @@
     Watchlist file to use instead of software-watchlist.txt next to this script.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -49,7 +49,7 @@
     Scope         : This PC only. Reads the uninstall registry keys; no network traffic.
     Risk Level    : Read-Only -- reads the registry and the watchlist file; changes nothing.
     Prerequisites : Windows PowerShell 5.1 | Admin: No (Yes for -IncludeOtherUsers) | Modules: built-in only
-    Version       : 1.1.1
+    Version       : 1.1.2
     Limitations   : Store (AppX/MSIX) apps and portable programs are not listed. End-of-support
                     dates come from the watchlist file; see its "Checked" column for which have
                     been confirmed. Version-specific support (for example an old release of a
@@ -67,7 +67,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Software
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Software | SHA256: eec401d1c5366150501a82dfb569b9edd018db8af55149258bb67273fa9d1f8b
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Software | SHA256: 591e3fc3cb7d0b6cf8810113794012127f9c0b8dfa1247c1eb10d79da4c24235
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -532,7 +532,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1060,7 +1060,7 @@ function Get-MSPInstalledSoftware {
 #endregion MSPHelper:Software
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.1.1'
+$ScriptVersion = '1.1.2'
 Initialize-MSPRun -ScriptName 'Get-InstalledSoftwareReport' -ScriptVersion $ScriptVersion -CheckId 'E2' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Installed software, end-of-support and watchlist programs (read-only)' `
     -AdminSections @('other users'' programs (-IncludeOtherUsers)')
