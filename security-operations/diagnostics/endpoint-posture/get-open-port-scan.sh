@@ -43,7 +43,7 @@
 #                 connections. Nothing is changed and no logins are attempted.
 # Prerequisites : macOS 12+ or Linux (iproute2 ss) | bash 3.2+ | root: No (on Linux, root shows
 #                 the owning process of other users' sockets) | nc optional (bash /dev/tcp otherwise)
-# Version       : 1.2.1
+# Version       : 1.2.2
 # Limitations   : TCP only. "Reachable from the network" means bound to a network address; the
 #                 firewall may still block it (see the A1 endpoint script). The LAN check shows
 #                 what devices expose INSIDE the home network, not to the internet. Same checks
@@ -54,7 +54,7 @@ MSP_SCRIPT_FILE=$0
 
 #region MSPToolkit (generated) Sections=Core,Net
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Net | SHA256: 11ff98965c2ad1ad0e9bbb108269f1dd88b35bbeeb9868683af8b6bbec3df476
+# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Net | SHA256: cf4abb75e91cfead19658efff7c2b1ebc54631793f500a0245b677cddbec69aa
 #region MSPHelper:Core
 # --- Run state ------------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -254,7 +254,7 @@ msp_csv_field() {
 }
 
 msp_id_part() {
-    # "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match ConvertTo-MSPIdPart.
+    # "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match ConvertTo-MSPIdPart.
     local part
     part=$(printf '%s' "${1-}" | LC_ALL=C sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
     [ -n "$part" ] || part='General'
@@ -1864,7 +1864,7 @@ msp_mac_vendor() {
 #endregion MSPHelper:Net
 #endregion MSPToolkit (generated)
 
-SCRIPT_VERSION='1.2.1'
+SCRIPT_VERSION='1.2.2'
 OUTPUT=''
 SCAN_LAN=0
 TARGETS_ARG=''

@@ -189,7 +189,7 @@ startup items match Task Manager > Startup apps / Login Items / Startup Applicat
 ## RMM mode (added 2026-11-18)
 
 Every script except A9 takes `-Rmm` / `--rmm` (or `MSP_TOOLKIT_RMM=1`) for running from an RMM
-agent such as a Kaseya agent procedure. The README section "Running from an RMM" is the
+agent, for example an agent procedure or script step. The README section "Running from an RMM" is the
 technician's reference; in short:
 
 - **Output:** no colour, no prompts, nothing waits for input. The JSON result always goes to
@@ -232,7 +232,7 @@ Tested on this Mac and added to the harness and CI:
 
 Platform status: macOS **run** (as the normal account with the service-account switch; not as
 real root). Windows and Linux: **CI only** for the runtime cases, mocked/stubbed otherwise. Not
-run anywhere: under the real SYSTEM account, as real root with no sudo, or from Kaseya. Those are
+run anywhere: under the real SYSTEM account, as real root with no sudo, or from an RMM agent. Those are
 hand test 8.
 
 ## C4 Microsoft 365 security posture (added 2026-11-02)
@@ -376,8 +376,8 @@ Found by the first CI runs (2026-10-28/29) and fixed:
   `emdl.ws.microsoft.com`, `tsfe.trafficshaping.dsp.mp.microsoft.com`; Microsoft's "Windows Update
   issues troubleshooting" endpoint list). Pings from any other program, any other host or an
   address with no recorded name, and every other protocol still fail the job.
-- **RMM exit code in Kaseya.** The README examples capture the output with "Execute Shell
-  Command - Get Results to Variable". Whether that step exposes the exit code to the procedure
+- **RMM exit code.** The README examples capture the output of a shell-command step. Whether
+  that step exposes the exit code to the procedure
   has to be confirmed in hand test 8; the summary line carries the same information either way.
 - **Guard gap: name lookups.** A DNS lookup is not tied to the program that made it on Windows
   (the DNS Client service does the lookup) or on macOS (mDNSResponder does), so a script whose
@@ -670,7 +670,7 @@ admin-page and UPnP results match the router's own pages, and the checklist answ
 the A9 report; B2 says "Every layer works" on a good connection and names the adapter layer
 with Wi-Fi off.
 
-### 8. RMM mode for real (SYSTEM, root, and one run from Kaseya)
+### 8. RMM mode for real (SYSTEM, root, and one run from the RMM)
 
 Passive throughout: nothing here sends traffic beyond the computer (no `-ActiveNetwork`).
 Delete the results folders afterwards: they hold device and user names.
@@ -708,18 +708,18 @@ Check: "Account : root with no signed-in user"; B5 skips the home folder and nam
 under "Users covered"; A5 lists every user's browsers and not root's; B4 exits 3; the folders are
 `drwx------ root` and the files `-rw------- root`.
 
-**One real run from Kaseya on a test machine** (a test device in the MSP's own VSA, not a
+**One real run from the RMM on a test machine** (a test device in the MSP's own RMM, not a
 client's):
 
 1. Copy the toolkit to the device (`C:\MSP-Toolkit`, `/opt/msp-toolkit`).
-2. New agent procedure with one step "Execute Shell Command - Get Results to Variable", run as
+2. New agent procedure with one step that runs a shell command and captures its output, run as
    System (Windows) / root (macOS), with the README's command for that platform, followed by a
-   "Write Procedure Log Entry" of `#global:cmdresults#`.
+   step that writes the captured output to the procedure log.
 3. Run it on the test device, then a second procedure with `Restart-CommonServices.ps1 -Rmm`
    (must refuse).
 
-Check: the procedure log ends with the summary line; how VSA shows the exit code (success or
+Check: the procedure log ends with the summary line; how the RMM shows the exit code (success or
 failure of the step for exit 1-3; note it in the README if the step fails on any non-zero code,
 so alerts can be built on that); the JSON file is in the results folder and can be fetched with a
-"Get File" step; the B4 procedure changed no service. Record the VSA version and the step names
+"Get File" step; the B4 procedure changed no service. Record the RMM version and the step names
 used.

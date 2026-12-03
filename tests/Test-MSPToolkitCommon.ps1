@@ -75,10 +75,10 @@ Assert-True 'host is short name' ($run.Host -notmatch '\.') $run.Host
 Assert-True 'switch parameter stored as text' ($run.Parameters['Switch'] -eq 'True') $run.Parameters['Switch']
 Assert-True 'array parameter joined' ($run.Parameters['List'] -eq 'a, b') $run.Parameters['List']
 
-Add-MSPFinding -Check 'Remote-access tool: Kaseya' -Category 'Software' -Status INFO -NoConsole
+Add-MSPFinding -Check 'Remote-access tool: TeamViewer' -Category 'Software' -Status INFO -NoConsole
 Add-MSPFinding -Check 'Explicit' -Category 'X' -Status WARN -Id 'T2.Custom.Key' -NoConsole
 $ids = @((Get-Run).Findings.ToArray() | ForEach-Object { $_.Id })
-Assert-True 'generated ID format' ($ids -contains 'T2.Software.Remote-access-tool-Kaseya') ($ids -join ', ')
+Assert-True 'generated ID format' ($ids -contains 'T2.Software.Remote-access-tool-TeamViewer') ($ids -join ', ')
 Assert-True 'explicit ID kept' ($ids -contains 'T2.Custom.Key')
 Assert-True 'WARN default severity Medium' (((Get-Run).Findings | Where-Object Check -eq 'Explicit').Severity -eq 'Medium')
 Assert-True 'ID part: empty becomes General' ((ConvertTo-MSPIdPart -Text '!!') -eq 'General')

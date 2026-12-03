@@ -38,7 +38,7 @@
     Risk Level    : Read-Only
     Prerequisites : Windows PowerShell 5.1 (Core: also PowerShell 7 on Windows/macOS/Linux) |
                     Admin: No | Modules: built-in only
-    Version       : 2.1.0
+    Version       : 2.1.1
 #>
 
 #region MSPHelper:Core
@@ -505,7 +505,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }

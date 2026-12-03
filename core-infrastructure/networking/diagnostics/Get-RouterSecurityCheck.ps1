@@ -32,7 +32,7 @@
     RMM mode records SKIPPED and exits 3.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -67,7 +67,7 @@
                     (GetExternalIPAddress, GetGenericPortMappingEntry). No logins, no password
                     guessing, no settings changed.
     Prerequisites : Windows PowerShell 5.1 | Admin: No | Modules: built-in only (NetTCPIP)
-    Version       : 1.2.1
+    Version       : 1.2.2
     Limitations   : Cannot see settings behind the admin login (that is what the checklist is
                     for). Routers managed only by a phone app (eero, Google/Nest Wifi, Orbi) may
                     expose no admin page. Port forwards created by hand in the admin page are
@@ -88,7 +88,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Net
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Net | SHA256: 726cf042694283e53fa64993bac5a59e5dd14d46859aec7fc2e0483719953cbf
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Net | SHA256: 658a2a3fea10ba63b70624a8ef2ae42e7478a5546cd0336fb4945bb94f3ccfbb
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -553,7 +553,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1741,7 +1741,7 @@ function Get-MSPMacVendor {
 #endregion MSPHelper:Net
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.2.1'
+$ScriptVersion = '1.2.2'
 Initialize-MSPRun -ScriptName 'Get-RouterSecurityCheck' -ScriptVersion $ScriptVersion -CheckId 'A7' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Home router security check (read-only; no logins)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

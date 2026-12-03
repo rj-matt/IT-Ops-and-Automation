@@ -63,7 +63,7 @@
 #                 NetworkManager (only when named) drops the network for a few seconds.
 # Prerequisites : macOS 12+ (launchd) or Linux with systemd | bash 3.2+ | root: Yes for changes
 #                 (No for --what-if)
-# Version       : 1.1.2
+# Version       : 1.1.3
 # Limitations   : Does not clear stuck print jobs or repair printer drivers. A service that stops
 #                 again right away has a deeper problem (check get-recent-critical-errors.sh).
 #                 Linux without systemd is not supported (reported, nothing changed).
@@ -73,7 +73,7 @@ MSP_SCRIPT_FILE=$0
 
 #region MSPToolkit (generated) Sections=Core,Change
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Change | SHA256: ac98e99bacfda7c7c66505d6c111bad6a6ef4082e18de0d2c62f7aa8bc40dbb0
+# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core,Change | SHA256: b1ab6890824a5214303c6143678d8769bb58d0f429554002a5d7f8a8a119d511
 #region MSPHelper:Core
 # --- Run state ------------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -273,7 +273,7 @@ msp_csv_field() {
 }
 
 msp_id_part() {
-    # "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match ConvertTo-MSPIdPart.
+    # "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match ConvertTo-MSPIdPart.
     local part
     part=$(printf '%s' "${1-}" | LC_ALL=C sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
     [ -n "$part" ] || part='General'
@@ -1128,7 +1128,7 @@ msp_confirm_change() {
 #endregion MSPHelper:Change
 #endregion MSPToolkit (generated)
 
-SCRIPT_VERSION='1.1.2'
+SCRIPT_VERSION='1.1.3'
 OUTPUT=''
 SERVICES='all'
 START_IF_STOPPED=0

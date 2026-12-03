@@ -213,9 +213,10 @@ deleted** (as administrator) to free disk space. The script lists any it finds f
 
 **Data files** (keep them next to the scripts that read them; edit them for the MSP's needs):
 
-- `approved-remote-tools.txt` (A8): remote-access tools the MSP uses on purpose (**Kaseya** by
-  default); matches are INFO instead of WARN. `-ApprovedRemoteTool` / `--approved-remote-tool`
-  **replaces** the file for one run, so include Kaseya again when adding a client's own tool.
+- `approved-remote-tools.txt` (A8): remote-access tools the MSP uses on purpose (**empty** by
+  default: add your RMM and remote-access tools); matches are INFO instead of WARN.
+  `-ApprovedRemoteTool` / `--approved-remote-tool` **replaces** the file for one run, so include
+  your own tools again when adding a client's.
 - `software-watchlist.txt` (E2): end-of-support and "flag this" software as wildcard patterns.
   Each end-of-support line records its source page and the date it was checked there
   (`unverified` when no official page confirmed it).
@@ -282,7 +283,7 @@ process only, so PowerShell itself sends no usage data (nothing is changed machi
    ```
 
    Options: `-Passive` (send nothing beyond the PC), `-HomeSsid "<wifi name>"` (PC is wired),
-   `-OnlineUpdateSearch`, `-ApprovedRemoteTool Kaseya,ScreenConnect`, `-AllUsers` (admin),
+   `-OnlineUpdateSearch`, `-ApprovedRemoteTool ScreenConnect,TeamViewer`, `-AllUsers` (admin),
    `-Skip Get-HomeNetworkMap`, `-OutputPath E:\Results` (default `%TEMP%\MSP-Toolkit`). The
    bundle prints the results folder at the end.
 
@@ -412,7 +413,7 @@ records, not on a shared USB stick.
 ## Running from an RMM
 
 Every script except A9 (the report builder) takes `-Rmm` (Windows) / `--rmm` (macOS/Linux) for
-running from an RMM agent, for example a Kaseya agent procedure. `MSP_TOOLKIT_RMM=1` in the
+running from an RMM agent, for example an agent procedure or script step. `MSP_TOOLKIT_RMM=1` in the
 environment does the same. In RMM mode a script:
 
 - uses no colour, asks nothing and never waits for input;
@@ -476,9 +477,8 @@ exits 0. **D2 (network stack reset) always refuses in RMM mode**, even
 with `-Force` (exit 3): the reset cuts off the RMM agent's connection and needs a restart, so run
 it with someone at the machine, or on a remote session that survives a restart.
 
-**Example agent-procedure commands** (Kaseya: an "Execute Shell Command - Get Results to
-Variable" step, run as System / root; the output is then in `#global:cmdresults#`, its last
-line is the summary). Copy the toolkit to the device first, for example to
+**Example agent-procedure commands** (an RMM step that runs a shell command as System / root
+and captures its output; the last line of the output is the summary). Copy the toolkit to the device first, for example to
 `C:\MSP-Toolkit` or `/opt/msp-toolkit`.
 
 Windows:
@@ -547,7 +547,7 @@ results. The HTML report (A9) also still reads 1.0 files from before the change.
 | `Data` | Named tables (arrays of objects), also exported as CSV |
 
 Finding IDs are `<CheckId>.<Category>.<Check>` with every run of non-alphanumeric characters
-replaced by `-` (`A8.Software.Remote-access-tool-Kaseya`). Equivalent checks use the same
+replaced by `-` (`A8.Software.Remote-access-tool-TeamViewer`). Equivalent checks use the same
 Category/Check text on every platform so their IDs match. Export file names:
 `<ScriptName>_<Host>_<yyyyMMdd-HHmmss>.json`, `..._findings.csv`, `..._<Table>.csv`.
 

@@ -48,7 +48,7 @@
 # Prerequisites : macOS 12+ or Linux | bash 3.2+ | root: No (sudo measures other users' and
 #                 system folders completely; Linux SMART needs sudo and smartctl). macOS: the
 #                 Trash and iPhone backups need Full Disk Access for Terminal to be measured.
-# Version       : 1.2.1
+# Version       : 1.2.2
 # Limitations   : Sizes are du's disk usage of what this account can read. A walk stopped by the
 #                 time limit is a minimum. MSP_TEST_ROOT (development tests only) prefixes the
 #                 system paths read.
@@ -58,7 +58,7 @@ MSP_SCRIPT_FILE=$0
 
 #region MSPToolkit (generated) Sections=Core
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core | SHA256: b8399b7edb8fd1e413b73706ecce12f49fa04c86437b0df23b58e74bf0bb8e74
+# Source: endpoint-systems/utilities/msp-toolkit-common.sh | Sections: Core | SHA256: 34176902d033b0d6c8cd2b9f0bb228f6433912c74199e5dfff34f97b177890b4
 #region MSPHelper:Core
 # --- Run state ------------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -258,7 +258,7 @@ msp_csv_field() {
 }
 
 msp_id_part() {
-    # "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match ConvertTo-MSPIdPart.
+    # "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match ConvertTo-MSPIdPart.
     local part
     part=$(printf '%s' "${1-}" | LC_ALL=C sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/-/g; s/^-//; s/-$//')
     [ -n "$part" ] || part='General'
@@ -1050,7 +1050,7 @@ msp_complete() {
 #endregion MSPHelper:Core
 #endregion MSPToolkit (generated)
 
-SCRIPT_VERSION='1.2.1'
+SCRIPT_VERSION='1.2.2'
 OUTPUT=''
 SCAN_SECONDS=60
 TOP=10

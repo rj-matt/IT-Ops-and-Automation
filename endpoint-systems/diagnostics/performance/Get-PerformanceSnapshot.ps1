@@ -34,7 +34,7 @@
     How many processes to list by CPU and by memory (3-20, default 5).
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -56,7 +56,7 @@
     Risk Level    : Read-Only -- reads performance counters, processes and settings; changes nothing.
     Prerequisites : Windows 10/11 or Server 2016+ | Windows PowerShell 5.1 or PowerShell 7 |
                     Admin: No (administrator sees the CPU time of every process)
-    Version       : 1.1.1
+    Version       : 1.1.2
     Limitations   : A snapshot of the window it ran in: run it while the PC is slow. Without
                     administrator rights some system processes' CPU time cannot be read. Thermal
                     readings are not exposed on most PCs; throttling is judged from the CPU speed.
@@ -72,7 +72,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Updates
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates | SHA256: 30acfb4e3624d5bcde25f64fc6d716dea3676642fe4db09969c823db74fb3fac
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates | SHA256: df59887c6aa7b56598865d285be08a495b62824ddf729217dc5c07426dede52e
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -537,7 +537,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1091,7 +1091,7 @@ function Get-MSPPendingReboot {
 #endregion MSPHelper:Updates
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.1.1'
+$ScriptVersion = '1.1.2'
 Initialize-MSPRun -ScriptName 'Get-PerformanceSnapshot' -ScriptVersion $ScriptVersion -CheckId 'B6' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Performance snapshot: CPU, memory, disk over a window; processes, startup, throttling, causes (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

@@ -27,7 +27,7 @@
       Certificates               Computer certificates expiring within 30 days = WARN Medium.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -51,7 +51,7 @@
     Prerequisites : Windows PowerShell 5.1 on Windows Server 2016 or later (also runs on Windows
                     10/11, without the roles check) | Admin: No (recommended: Yes) | Modules:
                     built-in (ServerManager on Windows Server)
-    Version       : 1.1.1
+    Version       : 1.1.2
     Limitations   : A snapshot, not monitoring. Role health is judged by the main service
                     only (no dcdiag, replication or DHCP scope checks). w32tm output is read in
                     English; on other display languages the time check may say it could not
@@ -65,7 +65,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Updates
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates | SHA256: 30acfb4e3624d5bcde25f64fc6d716dea3676642fe4db09969c823db74fb3fac
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Updates | SHA256: df59887c6aa7b56598865d285be08a495b62824ddf729217dc5c07426dede52e
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -530,7 +530,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1084,7 +1084,7 @@ function Get-MSPPendingReboot {
 #endregion MSPHelper:Updates
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.1.1'
+$ScriptVersion = '1.1.2'
 Initialize-MSPRun -ScriptName 'Get-ServerHealthReport' -ScriptVersion $ScriptVersion -CheckId 'E4' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Windows Server health: updates, disks, services, roles, events, time, certificates (read-only)'
 

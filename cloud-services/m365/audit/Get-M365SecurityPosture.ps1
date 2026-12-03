@@ -84,7 +84,7 @@
     Leave the Graph and Exchange Online connections open at the end.
 
 .PARAMETER Rmm
-    RMM mode, for RMM agents such as Kaseya: no colours or prompts, the JSON result always saved
+    RMM mode, for RMM agents: no colours or prompts, the JSON result always saved
     to %ProgramData%\MSP-Toolkit\results (macOS/Linux: /var/tmp/msp-toolkit/results; the newest
     10 per script are kept), a one-line summary on stdout and an exit code to alert on: 0 OK,
     1 WARN, 2 FAIL, 3 ERROR or not run. See the README, "Running from an RMM".
@@ -111,7 +111,7 @@
                     (Install-Module Microsoft.Graph, ExchangeOnlineManagement -Scope CurrentUser)
                     | Account: Global Reader (covers every check). An admin must consent to the
                     five Graph scopes once per tenant (see above).
-    Version       : 1.1.1
+    Version       : 1.1.2
     Limitations   : Role holders are read from active assignments; PIM-eligible assignments are
                     not listed. MFA registration counts every member account in the report,
                     including disabled ones. Sign-in logs and reports can lag by hours. Secure
@@ -133,7 +133,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core,Change
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Change | SHA256: a0c3e9ade890094dd963537366840324b23a7f1abf41da3a932f9701e0668aa6
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core,Change | SHA256: f697b28636271d49eb71811ea9756cb70de8f3552f9b8a8a5323e36c2c03c7fc
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -598,7 +598,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1156,7 +1156,7 @@ function Confirm-MSPChange {
 #endregion MSPHelper:Change
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.1.1'
+$ScriptVersion = '1.1.2'
 Initialize-MSPRun -ScriptName 'Get-M365SecurityPosture' -ScriptVersion $ScriptVersion -CheckId 'C4' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'Microsoft 365 tenant security posture: MFA, CA, legacy auth, admins, forwarding, guests, auditing, Secure Score (read-only)'
 # Number ranges are checked here, not with [ValidateRange], so a wrong value gets a plain message

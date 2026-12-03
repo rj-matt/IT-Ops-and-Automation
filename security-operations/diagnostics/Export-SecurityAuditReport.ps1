@@ -64,7 +64,7 @@
     Risk Level    : Read-Only -- reads result files and writes the report file only.
     Prerequisites : Windows PowerShell 5.1 or PowerShell 7 (Windows, macOS, Linux) | Admin: No |
                     Modules: none
-    Version       : 1.3.1
+    Version       : 1.3.2
     Limitations   : Reports only what the scripts found at the time they ran; it is not a
                     penetration test. Files that are not toolkit schema 1.0 or 2.0 are skipped (listed
                     in the console and log). Router settings marked "Not verified" were not seen.
@@ -80,7 +80,7 @@ param(
 
 #region MSPToolkit (generated) Sections=Core
 # DO NOT EDIT — regenerate with Sync-MSPEmbeddedHelper.ps1
-# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 1eaa25bba7aa5fb2d75e6020d2abc7f362db758b0c88ca72e1b8a2235ef5f9d2
+# Source: endpoint-systems/utilities/MSPToolkit.Common.psm1 | Sections: Core | SHA256: 9e0b63ff1d1235033dde6fd5c904e9e6b707979ab7fa3453cb62aaa07fc03eb7
 #region MSPHelper:Core
 # --- Run state ---------------------------------------------------------------------------
 # One toolkit script = one "run": one log file, one findings list, one optional export.
@@ -545,7 +545,7 @@ function Get-MSPStatusColor {
 }
 
 function ConvertTo-MSPIdPart {
-    <# "Remote-access tool: Kaseya" -> "Remote-access-tool-Kaseya". Must match msp_id_part in the bash helper. #>
+    <# "Remote-access tool: TeamViewer" -> "Remote-access-tool-TeamViewer". Must match msp_id_part in the bash helper. #>
     param([AllowEmptyString()][string]$Text)
     $part = ($Text -replace '[^A-Za-z0-9]+', '-').Trim('-')
     if (-not $part) { $part = 'General' }
@@ -1015,7 +1015,7 @@ function Complete-MSPRun {
 #endregion MSPHelper:Core
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '1.3.1'
+$ScriptVersion = '1.3.2'
 Initialize-MSPRun -ScriptName 'Export-SecurityAuditReport' -ScriptVersion $ScriptVersion -CheckId 'A9' -RiskLevel 'Read-Only' `
     -Parameters $PSBoundParameters -Description 'HTML security audit report from toolkit JSON results'
 
