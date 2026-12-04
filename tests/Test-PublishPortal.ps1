@@ -17,7 +17,7 @@
     Risk Level    : Read-Only -- writes only to a temporary folder it removes
     Prerequisites : PowerShell 7, git (the test makes its own throwaway repository)
     Exit code     : 0 all passed, 1 any failure
-    Version       : 1.1.0
+    Version       : 1.1.1
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPositionalParameters', '', Justification = 'Assert-True (Name, Condition, Detail) is a one-line test assertion used throughout.')]
@@ -43,7 +43,7 @@ function Assert-True {
 
 function Get-Hex { param([byte[]]$Bytes) return [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::HashData($Bytes)).Replace('-', '').ToLowerInvariant() }
 
-function Build-SyntheticDist {
+function Initialize-SyntheticDist {
     <# A minimal build of the shape the portal produces. Files: path -> text. #>
     param([string]$Commit, [hashtable]$Files, [string]$IdSuffix = '', [object[]]$Symptoms = @(), [string]$DirSuffix = '')
     $dir = Join-Path $work ('dist-{0}{1}{2}' -f $Commit.Substring(0, 7), $IdSuffix, $DirSuffix)
@@ -92,8 +92,8 @@ try {
     $commits = @(& git -C $fake rev-list --first-parent HEAD)
     if ($commits.Count -lt 8) { throw 'could not create the test repository' }
     $c = $commits[1..7]
-    $a = Build-SyntheticDist -Commit $c[1] -Files @{ 'endpoint-systems/x/Get-X.ps1' = "# Version 1.0.0`n'x'`n"; 'endpoint-systems/x/list.txt' = "a`n"; 'endpoint-systems/y/get-y.sh' = "# Version 1.0.0`necho y`n" }
-    $b = Build-SyntheticDist -Commit $c[0] -Files @{ 'endpoint-systems/x/Get-X.ps1' = "# Version 1.1.0`n'x2'`n"; 'endpoint-systems/y/get-y.sh' = "# Version 1.0.0`necho y`n"; 'endpoint-systems/z/Get-Z.ps1' = "# Version 0.1.0`n'z'`n" }
+    $a = Initialize-SyntheticDist -Commit $c[1] -Files @{ 'endpoint-systems/x/Get-X.ps1' = "# Version 1.0.0`n'x'`n"; 'endpoint-systems/x/list.txt' = "a`n"; 'endpoint-systems/y/get-y.sh' = "# Version 1.0.0`necho y`n" }
+    $b = Initialize-SyntheticDist -Commit $c[0] -Files @{ 'endpoint-systems/x/Get-X.ps1' = "# Version 1.1.0`n'x2'`n"; 'endpoint-systems/y/get-y.sh' = "# Version 1.0.0`necho y`n"; 'endpoint-systems/z/Get-Z.ps1' = "# Version 0.1.0`n'z'`n" }
 
     # --- publish A, then B -------------------------------------------------------------------
     $r = Invoke-Publish @('-Ref', $c[1], '-FromDist', $a.Dir)
@@ -160,7 +160,7 @@ try {
 
     # --- pruning -------------------------------------------------------------------------------------
     foreach ($i in 2..6) {
-        $d = Build-SyntheticDist -Commit $c[$i] -Files @{ 'endpoint-systems/x/Get-X.ps1' = ("# Version 1.0.{0}`n'x'`n" -f $i) }
+        $d = Initialize-SyntheticDist -Commit $c[$i] -Files @{ 'endpoint-systems/x/Get-X.ps1' = ("# Version 1.0.{0}`n'x'`n" -f $i) }
         $null = Invoke-Publish @('-Ref', $c[$i], '-FromDist', $d.Dir, '-Keep', '3')
     }
     $left = @(Get-ChildItem -LiteralPath (Join-Path $dest 'releases') -Directory).Count
@@ -169,18 +169,18 @@ try {
     Assert-True 'the release list in current.css matches what is there' (@($s.releases).Count -eq $left)
 
     # --- refusals -------------------------------------------------------------------------------------
-    $dev = Build-SyntheticDist -Commit $c[0] -Files @{ 'a/A.ps1' = "# Version 1.0.0`n" } -IdSuffix '-dev'
+    $dev = Initialize-SyntheticDist -Commit $c[0] -Files @{ 'a/A.ps1' = "# Version 1.0.0`n" } -IdSuffix '-dev'
     $r = Invoke-Publish @('-Ref', $c[0], '-FromDist', $dev.Dir)
     Assert-True 'refuses a build from uncommitted changes' ($r.Code -eq 1 -and $r.Out -match 'uncommitted') $r.Out
     $r = Invoke-Publish @('-Ref', $c[1], '-FromDist', $b.Dir)
     Assert-True 'refuses a build of another commit' ($r.Code -eq 1 -and $r.Out -match 'the build is of commit') $r.Out
-    $dr = Build-SyntheticDist -Commit $c[0] -Files @{ 'a/A.ps1' = "# Version 1.0.0`n" } -DirSuffix '-drafts' -Symptoms @([ordered]@{ id = 'w'; reviewed = $false })
+    $dr = Initialize-SyntheticDist -Commit $c[0] -Files @{ 'a/A.ps1' = "# Version 1.0.0`n" } -DirSuffix '-drafts' -Symptoms @([ordered]@{ id = 'w'; reviewed = $false })
     $r = Invoke-Publish @('-Ref', $c[0], '-FromDist', $dr.Dir)
     Assert-True 'refuses a build that includes draft workflows' ($r.Code -eq 1 -and $r.Out -match 'unreviewed \(draft\) workflow') $r.Out
     $r = & pwsh -NoProfile -NonInteractive -File $publish -Destination (Join-Path $fake 'tools') -Verify 2>&1
     Assert-True 'refuses a destination inside a Git working copy' ($LASTEXITCODE -eq 1 -and (@($r) -join ' ') -match 'inside a Git working copy')
     $before = (Get-ChildItem -LiteralPath $dest -Recurse -File | Measure-Object).Count
-    $w = Build-SyntheticDist -Commit $c[1] -Files @{ 'q/Q.ps1' = "# Version 9.9.9`n" } -IdSuffix ''
+    $w = Initialize-SyntheticDist -Commit $c[1] -Files @{ 'q/Q.ps1' = "# Version 9.9.9`n" } -IdSuffix ''
     $null = Invoke-Publish @('-Ref', $c[1], '-FromDist', $w.Dir, '-WhatIf')
     Assert-True '-WhatIf writes nothing' ((Get-ChildItem -LiteralPath $dest -Recurse -File | Measure-Object).Count -eq $before)
 }

@@ -67,7 +67,7 @@
     Prerequisites : Windows PowerShell 5.1 | Admin: Yes for changes (No for -WhatIf) | Modules: built-in only
     Exit codes    : 0 changes made and checked (or -WhatIf); 1 nothing changed (not admin, not
                     confirmed, non-interactive without -Force); 2 a step failed (see findings)
-    Version       : 2.2.2
+    Version       : 2.2.3
     Limitations   : Does not repair Windows component store corruption (use DISM /RestoreHealth
                     and sfc /scannow for that). Group Policy or security software that blocks the
                     update services is reported, not changed.
@@ -1189,7 +1189,7 @@ function Confirm-MSPChange {
 #endregion MSPHelper:Change
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '2.2.2'
+$ScriptVersion = '2.2.3'
 # Read -WhatIf into our own flag, then switch it off so it cannot reach the log writes and
 # module loading. The dry run prints its own "What if:" lines with Write-MSPWhatIf.
 $dryRun = [bool]$WhatIfPreference
