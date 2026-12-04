@@ -43,10 +43,11 @@ export function Wordmark({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
   if (size === 'lg') {
     return (
       <div>
-        <div className="font-display text-[40px] font-bold leading-none tracking-[0.02em] text-fg max-sm:text-[30px]">
-          AUTOMATION <span className="text-teal-bright">HUB</span>
+        <div className="font-sans text-[56px] font-black leading-none tracking-[0.015em] text-fg max-md:text-[40px] max-sm:text-[32px]">
+          AUTOMATION{' '}
+          <span className="bg-[linear-gradient(90deg,var(--ah-teal),var(--ah-blue))] bg-clip-text text-transparent dark:bg-[linear-gradient(90deg,var(--ah-teal-bright),var(--ah-blue-bright))]">HUB</span>
         </div>
-        <div aria-hidden className="mt-3 h-[2px] w-14 bg-teal" />
+        <div aria-hidden className="mt-5 h-[3px] w-[min(560px,62%)] rounded-full bg-[linear-gradient(90deg,var(--ah-teal),var(--ah-blue)_60%,transparent)] dark:bg-[linear-gradient(90deg,var(--ah-teal-bright),var(--ah-blue-bright)_60%,transparent)]" />
       </div>
     );
   }
