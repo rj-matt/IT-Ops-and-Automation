@@ -6,7 +6,7 @@ import { Wordmark } from '../../app/Layout';
 import { Section } from '../../components/PageHeader';
 import { IdChip } from '../../components/badges';
 import { Kbd } from '../../components/ui/kbd';
-import { DOMAIN_ART, MastheadArt } from '../../components/art';
+import { DOMAIN_IMAGES, HERO_IMAGE } from '../../components/art';
 import { formatDate } from '../../lib/utils';
 
 export function Overview() {
@@ -25,7 +25,8 @@ export function Overview() {
     <div className="mx-auto max-w-[1320px] px-10 pb-16 max-md:px-5">
       {/* 1. Masthead */}
       <header className="relative overflow-hidden pb-8 pt-14 max-md:pt-8">
-        <MastheadArt className="pointer-events-none absolute -right-10 top-0 h-full w-[62%] max-md:hidden" />
+        <img src={HERO_IMAGE} alt="" decoding="async" draggable={false}
+          className="pointer-events-none absolute -right-10 top-0 h-full w-[68%] object-cover object-right [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent_30%,black_60%),linear-gradient(to_bottom,black_65%,transparent)] dark:[mask-image:linear-gradient(to_right,transparent,black_45%),linear-gradient(to_bottom,black_65%,transparent)] max-md:hidden" />
         <div className="relative">
           <Wordmark size="lg" />
           <p className="mt-5 font-mono text-[12px] tracking-wide text-fg-3">
@@ -52,14 +53,13 @@ export function Overview() {
         <h2 id="domains" className="ah-eyebrow mb-4">Operational domains</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {c.domains.map((d, i) => {
-            const Art = DOMAIN_ART[d.id];
+            const image = DOMAIN_IMAGES[d.id];
             return (
               <Link key={d.id} to={`/domains/${d.id}`}
                 className="group relative isolate flex min-h-[176px] overflow-hidden rounded-md border border-line-strong bg-surface transition-colors duration-[var(--ah-fast)] hover:border-blue/60 hover:bg-elevated">
-                {Art && (
-                  <div className="absolute inset-y-0 right-0 -z-10 w-[52%] [clip-path:polygon(32%_0,100%_0,100%_100%,0_100%)] max-sm:w-[40%]">
-                    <Art className="h-full w-full opacity-90 transition-opacity duration-[var(--ah-medium)] group-hover:opacity-100" />
-                  </div>
+                {image && (
+                  <img src={image} alt="" loading="lazy" decoding="async" draggable={false}
+                    className="absolute inset-0 -z-10 h-full w-full object-cover object-right opacity-90 transition-opacity duration-[var(--ah-medium)] [mask-image:linear-gradient(to_right,transparent_58%,black_74%)] dark:[mask-image:linear-gradient(to_right,transparent_25%,black_60%)] group-hover:opacity-100" />
                 )}
                 <div className="flex w-[60%] flex-col p-5 max-sm:w-[68%]">
                   <div className="font-mono text-[11px] tracking-[0.12em] text-fg-3">{String(i + 1).padStart(2, '0')} / {d.id.toUpperCase()}</div>
