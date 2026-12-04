@@ -84,7 +84,7 @@
     Risk Level    : Safe -- writes only inside -Destination (releases\, Scripts\, current.css, launcher, README.txt) and a temporary worktree; -Revoke and pruning delete release folders there (regenerable from Git)
     Prerequisites : PowerShell 7, git; Node.js 22 unless -FromDist or not publishing
     Exit code     : 0 done (or nothing to change), 1 refused, failed or (with -Verify) not intact
-    Version       : 1.2.0
+    Version       : 1.2.1
 #>
 #Requires -Version 7.0
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Verify', Justification = 'Selects the Verify parameter set; read through $PSCmdlet.ParameterSetName.')]
@@ -531,11 +531,11 @@ try {
         if ($null -eq (Invoke-Git @('worktree', 'add', '--detach', $work, $commit))) { Exit-Publish 'could not create a temporary worktree' }
         Push-Location (Join-Path $work 'portal')
         try {
-            & npm ci --no-audit --no-fund
+            $npmCi = @('ci', '--no-audit', '--no-fund'); & npm @npmCi
             if ($LASTEXITCODE -ne 0) { Exit-Publish 'npm ci failed' }
             # published releases never carry unreviewed workflows, whatever this shell has set
             Remove-Item -Path Env:AH_INCLUDE_DRAFTS -ErrorAction SilentlyContinue
-            & npm run check
+            $npmCheck = @('run', 'check'); & npm @npmCheck
             if ($LASTEXITCODE -ne 0) { Exit-Publish 'npm run check failed: nothing was published' }
         }
         finally { Pop-Location }

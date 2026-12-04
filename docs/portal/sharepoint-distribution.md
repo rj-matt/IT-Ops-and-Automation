@@ -101,7 +101,7 @@ Automation Hub\                       (a folder in the existing SharePoint libra
                                       repository layout, for browsing in Explorer, with
                                       SHA256SUMS and RELEASE.txt (written last)
   releases\
-    2026.11.30-487abd7\               one complete, versioned release
+    2026.11.30-a8888de\               one complete, versioned release
       index.html                      portal; its release record (catalog SHA-256) is inside
       assets\                         the application (the only script) and fonts
       data\catalog.css                the catalog as Base64 text in a stylesheet (never runs)
@@ -212,7 +212,7 @@ dependency (`decision-register.md`).
 
 On 2026-11-30, on the development machine (Linux, headless Chrome), with `Publish-Portal.ps1`
 1.1.1 into a local test folder:
-- Two real releases (commits `50f8070` and `487abd7`) built in clean worktrees with every check
+- Two real releases (commits `89cfdef` and `a8888de`) built in clean worktrees with every check
   passing, copied and verified (323 files each); `Scripts\` mirrored (56 files); `-Verify`
   reported both releases and `Scripts\` OK.
 - The launcher, opened from disk: opened the current release; with its catalog removed, and

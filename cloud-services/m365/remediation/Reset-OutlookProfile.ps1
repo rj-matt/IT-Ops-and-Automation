@@ -73,7 +73,7 @@
     Exit codes    : 0 new profile created and set as default (or -WhatIf / nothing to do); 1 nothing
                     changed (wrong user, not confirmed, Outlook still open, non-interactive without
                     -Force); 2 a step failed (see findings)
-    Version       : 2.1.2
+    Version       : 2.1.3
     Limitations   : Classic Outlook only; the new Outlook for Windows does not use these profiles.
                     Current user only: resetting another user's profile from an admin account is
                     deliberately not supported (it would change the admin's own profile).
@@ -1112,7 +1112,7 @@ function Confirm-MSPChange {
 #endregion MSPHelper:Change
 #endregion MSPToolkit (generated)
 
-$ScriptVersion = '2.1.2'
+$ScriptVersion = '2.1.3'
 # Read -WhatIf into our own flag, then switch it off so it cannot reach the log writes and
 # module loading. The dry run prints its own "What if:" lines with Write-MSPWhatIf.
 $dryRun = [bool]$WhatIfPreference
