@@ -48,6 +48,7 @@ displayNames:
   E2: Installed software report
   E3: Backup recency
   E4: Server health report
+  E5: Active Directory health (domain controllers)
   RC4: Kerberos RC4 usage (domain controllers)
   IdleLock: Inactivity lock timeout
 
@@ -57,7 +58,7 @@ quickAccess: [B1, B6, B2, B5, A1, C5, C1, Bundle]
 # domain folder holds (update them when a domain gains a new kind of tool).
 domains:
   endpoint-systems: Workstation health, storage, performance, event logs, updates, software and administrator audits, and safe service and cache fixes.
-  core-infrastructure: Local networks, Wi-Fi and routers, backups, and Windows and Linux server health.
+  core-infrastructure: Local networks, Wi-Fi and routers, backups, Windows and Linux server health, and Active Directory health on domain controllers.
   cloud-services: Microsoft 365 mailboxes, licenses and tenant security posture, and Outlook profile repair.
   security-operations: Endpoint security, open ports, suspicious activity, account compromise triage, Kerberos and lock hardening, and the home audit bundle.
 

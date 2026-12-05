@@ -80,10 +80,11 @@ sends nothing the network guard counts (within the guard's limits listed under o
 | E2 | Get-InstalledSoftwareReport / get-installed-software-report | CI only; mocked | CI | run | Y | CI only | CI |
 | E3 | Get-BackupRecency / get-backup-recency | CI only; mocked | CI | run (no Time Machine on this Mac; Time Machine parsing stubbed) | Y | CI only | CI |
 | E4 | Get-ServerHealthReport / get-server-health-report | CI only (Windows Server 2025, no roles); mocked | CI | - | - | CI only | CI |
+| E5 | Get-ADHealthReport (needs a domain controller; added 2026-12-04) | CI only (SKIPPED path: not a DC); mocked | CI | - | - | - | - |
 | RC4 | Get-KerberosRC4Usage (needs a domain controller) | CI only (SKIPPED path: not a DC); mocked | CI | - | - | - | - |
 | IdleLock | Set-InactivityTimeout | CI only (`-WhatIf` and refusal); mocked (no registry access) | CI | - | - | - | - |
 
-Totals: on Windows, 26 of the 30 IDs now run in CI (all but A7, active network, and C1/C2/C4/C5,
+Totals: on Windows, 27 of the 31 IDs now run in CI (all but A7, active network, and C1/C2/C4/C5,
 no tenant; their mocked tests run there on 5.1 and 7). On Linux, 21 of the 25 IDs run in CI (all
 but A7 and C1/C2/C4/C5). On macOS, 19 of the 24 IDs ran for real on the Mac (not A7: active
 network; not C1/C2/C4/C5: no tenant), and the same cases also pass on the macOS runner. Nothing has run on a

@@ -163,6 +163,7 @@ for that platform.
 | E2 | `Get-InstalledSoftwareReport.ps1` | `get-installed-software-report.sh` | same | `endpoint-systems/audit/software-inventory/` | Installed software; end-of-support and watchlist programs; recent installs | Read-Only | None; admin/sudo for other users | `software-watchlist.txt` |
 | E3 | `Get-BackupRecency.ps1` | `get-backup-recency.sh` | same | `core-infrastructure/backups-dr/diagnostics/` | When the computer was last backed up and by what (File History, Windows Server Backup, OneDrive folders, Time Machine, Deja Dup, Timeshift, known products) | Read-Only | None; admin adds Windows Server Backup and System Restore | - |
 | E4 | `Get-ServerHealthReport.ps1` | | `get-server-health-report.sh` | `core-infrastructure/servers/windows/diagnostics/`, `core-infrastructure/servers/linux/diagnostics/` | Server health: restarts, updates, disks, memory, services and roles, events, time sync, certificates (Linux: also RAID, ZFS, inodes, OOM kills) | Read-Only | None (admin/sudo recommended) | Windows Server: ServerManager |
+| E5 | `Get-ADHealthReport.ps1` | | | `core-infrastructure/servers/windows/diagnostics/` | Active Directory health on a **domain controller**: DC services, dcdiag, inbound replication, SYSVOL (DFSR/FRS) and shares, FSMO holders, PDC time source, DNS client settings, Recycle Bin, functional levels | Read-Only | admin, on a domain controller | ActiveDirectory module |
 | RC4 | `Get-KerberosRC4Usage.ps1` | | | `security-operations/audit/` | RC4 use in Kerberos on a **domain controller** (KB5073381): RC4 tickets, RC4-only accounts, KDC refusals and settings | Read-Only | admin, on a domain controller; Kerberos auditing on | - |
 | IdleLock | `Set-InactivityTimeout.ps1` | | | `security-operations/hardening/server-hardening/` | Sets or removes the machine inactivity limit (automatic lock) with before/after state and undo command | **Elevated** (changes) | admin (not for `-WhatIf`) | - |
 | - | `Sync-MSPEmbeddedHelper.ps1`, `MSPToolkit.Common.psm1` | `msp-toolkit-common.sh` | same | `endpoint-systems/utilities/` | Shared helper sources and the tool that embeds them (development only; see Maintaining the Shared Helpers) | Safe (repository files only) | None | - |
@@ -200,6 +201,10 @@ until an admin removes it (Entra admin center > Enterprise applications > Micros
 Command Line Tools > Permissions). **In a client's tenant, get the client's approval first and
 note it in the ticket** (who approved, when, which scopes).
 
+**AD health (E5).** Run on each domain controller as administrator; elsewhere it reports
+SKIPPED. dcdiag takes one to two minutes (`-SkipDcDiag` leaves it out) and is read in English
+only: on other display languages that check is SKIPPED and the rest still run.
+
 **RC4 audit (domain controllers).** Run on each domain controller as administrator; elsewhere it
 reports SKIPPED. Its tables hold account names: use `-OutputPath` only with a folder outside
 the toolkit, a repository or a USB stick that moves between clients.
@@ -228,7 +233,7 @@ copy that folder to a client machine.
 
 | Covered by | Items |
 |---|---|
-| Windows only | D1 Windows Update cache, D2 network stack reset, D3 Outlook profile, RC4 audit (domain controllers), Set-InactivityTimeout. Inside cross-platform scripts: BitLocker, TPM, SMBv1, UAC (A1); Defender detections and exclusions, Security log (C3); LAPS, orphaned SIDs (E1); File History, Windows Server Backup, OneDrive folders, System Restore (E3); server roles, w32tm, certificate store (E4) |
+| Windows only | D1 Windows Update cache, D2 network stack reset, D3 Outlook profile, E5 AD health and RC4 audit (domain controllers), Set-InactivityTimeout. Inside cross-platform scripts: BitLocker, TPM, SMBv1, UAC (A1); Defender detections and exclusions, Security log (C3); LAPS, orphaned SIDs (E1); File History, Windows Server Backup, OneDrive folders, System Restore (E3); server roles, w32tm, certificate store (E4) |
 | macOS only | FileVault, SIP, Gatekeeper, XProtect (A1); Background items (C3, sudo); Time Machine (E3). E4 has no macOS version (not a server platform here) |
 | Linux only | LUKS, SELinux/AppArmor (A1); `ld.so.preload`, programs running from memory only, failed SSH logins (C3); administrators with an empty password (E1, sudo); Deja Dup, Timeshift (E3); RAID, ZFS, inodes, OOM kills (E4) |
 | Manual checklist only | **Phones, tablets, TVs, streaming boxes, game consoles, smart-home devices, printers and NAS**: the "Other devices checklist" in the A9 report (devices found by A2 are listed to tick off). **Router settings behind its login**: A7's guided checklist (admin password changed, remote management off, WPS off, firmware current, UPnP off, guest isolation), answered with the client, who types their own router password |
@@ -558,7 +563,7 @@ Category/Check text on every platform so their IDs match. Export file names:
 check plus a tamper test, the bash helper unit tests (under every bash it finds, including bash
 3.2.57), a JSON escaping round-trip into PowerShell, finding-ID and MAC-vendor parity between bash
 and PowerShell, schema validation, the PowerShell helper unit tests, logic tests with mocked paths
-(D1 repeat runs; A9; the Windows bundle; B1-B3, C3, E1-E4, Set-InactivityTimeout and the RC4
+(D1 repeat runs; A9; the Windows bundle; B1-B3, C3, E1-E5, Set-InactivityTimeout and the RC4
 audit against mocked Windows cmdlets; C1, C2, C4 and C5 against mocked Exchange Online and
 Microsoft Graph cmdlets, so no tenant is contacted), then
 runtime smoke tests of the scripts for the platform it runs on.
