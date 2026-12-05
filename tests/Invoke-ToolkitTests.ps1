@@ -36,6 +36,8 @@
          plain-English message, exit 1, no binding error; the scripts stop before any check),
          tests/Test-SuspiciousActivityWindowsLogic.ps1 (C3 Windows against mocked cmdlets),
          tests/Test-BatchEWindowsLogic.ps1 (E1-E4 Windows against mocked cmdlets),
+         tests/Test-ADHealthReportLogic.ps1 (E5 against mocked cmdlets, dcdiag and repadmin;
+         fails if anything that changes AD or services is called),
          tests/Test-WindowsHardeningAuditLogic.ps1 (Set-InactivityTimeout and the RC4 audit; no
          registry access),
          tests/Test-BatchBWindowsLogic.ps1 (B1-B3 Windows scripts against mocked cmdlets),
@@ -530,6 +532,7 @@ $logic = @(
     @{ Name = 'Number parameters out of range: plain message and exit 1 in every script'; File = 'Test-ParameterRangeMessages.ps1' }
     @{ Name = 'C3 Windows against mocked cmdlets'; File = 'Test-SuspiciousActivityWindowsLogic.ps1' }
     @{ Name = 'E1-E4 Windows against mocked cmdlets'; File = 'Test-BatchEWindowsLogic.ps1' }
+    @{ Name = 'E5 AD health against mocked cmdlets, dcdiag and repadmin'; File = 'Test-ADHealthReportLogic.ps1' }
     @{ Name = 'Set-InactivityTimeout and RC4 audit against mocked cmdlets'; File = 'Test-WindowsHardeningAuditLogic.ps1' }
     @{ Name = 'RMM mode as SYSTEM: exit codes, summary line, results folder, refusals'; File = 'Test-RmmMode.ps1' }
 )
@@ -687,6 +690,7 @@ else {
         @{ Platform = 'Windows'; Name = 'E2 installed software'; Script = 'endpoint-systems/audit/software-inventory/Get-InstalledSoftwareReport.ps1'; Args = @(); Expect = @(0) }
         @{ Platform = 'Windows'; Name = 'E3 backup recency'; Script = 'core-infrastructure/backups-dr/diagnostics/Get-BackupRecency.ps1'; Args = @(); Expect = @(0) }
         @{ Platform = 'Windows'; Name = 'E4 server health'; Script = 'core-infrastructure/servers/windows/diagnostics/Get-ServerHealthReport.ps1'; Args = @(); Expect = @(0) }
+        @{ Platform = 'Windows'; Name = 'E5 AD health (SKIPPED: not a domain controller)'; Script = 'core-infrastructure/servers/windows/diagnostics/Get-ADHealthReport.ps1'; Args = @(); Expect = @(0) }
         @{ Platform = 'macOS'; Shell = '/bin/bash'; Name = 'E1 local admins (macOS)'; Script = 'endpoint-systems/audit/local-admins/get-local-admin-report.sh'; Args = @(); Expect = @(0) }
         @{ Platform = 'macOS'; Shell = '/bin/bash'; Name = 'E2 installed software (macOS)'; Script = 'endpoint-systems/audit/software-inventory/get-installed-software-report.sh'; Args = @(); Expect = @(0) }
         @{ Platform = 'macOS'; Shell = '/bin/bash'; Name = 'E3 backup recency (macOS)'; Script = 'core-infrastructure/backups-dr/diagnostics/get-backup-recency.sh'; Args = @(); Expect = @(0) }

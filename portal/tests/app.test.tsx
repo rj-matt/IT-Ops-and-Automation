@@ -33,7 +33,7 @@ describe('routing and pages', () => {
 
   it('Tool Library lists all tools and filters by search', async () => {
     at('#/tools');
-    expect(screen.getByText('30 tools')).toBeInTheDocument();
+    expect(screen.getByText('31 tools')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Search tools'), 'kerberos');
     expect(screen.getByText(/^1 tool/)).toBeInTheDocument();
   });

@@ -10,19 +10,19 @@ describe('generated catalog (the real repository)', () => {
     expect(validateCatalog(catalog)).toEqual([]);
   });
 
-  it('has all 30 catalog IDs and 54 scripts', () => {
-    expect(catalog.tools).toHaveLength(30);
-    expect(catalog.tools.reduce((n, t) => n + t.variants.length, 0)).toBe(54);
+  it('has all 31 catalog IDs and 55 scripts', () => {
+    expect(catalog.tools).toHaveLength(31);
+    expect(catalog.tools.reduce((n, t) => n + t.variants.length, 0)).toBe(55);
   });
 
-  it('matches the README platform counts (Windows 30, macOS 24, Linux 25)', () => {
+  it('matches the README platform counts (Windows 31, macOS 24, Linux 25)', () => {
     const n = (p: string) => catalog.tools.filter((t) => t.platforms.includes(p as never)).length;
-    expect([n('Windows'), n('macOS'), n('Linux')]).toEqual([30, 24, 25]);
+    expect([n('Windows'), n('macOS'), n('Linux')]).toEqual([31, 24, 25]);
   });
 
   it('keeps the repository taxonomy', () => {
     expect(catalog.domains.map((d) => d.label)).toEqual(['Endpoint Systems', 'Core Infrastructure', 'Cloud Services', 'Security Operations']);
-    expect(catalog.domains.map((d) => d.count)).toEqual([13, 5, 4, 8]);
+    expect(catalog.domains.map((d) => d.count)).toEqual([13, 6, 4, 8]);
   });
 
   it('never includes archived, test, tool or portal files', () => {
@@ -37,9 +37,9 @@ describe('generated catalog (the real repository)', () => {
     }
   });
 
-  it('reads risk levels from the scripts (25 read-only, 2 safe, 3 elevated)', () => {
+  it('reads risk levels from the scripts (26 read-only, 2 safe, 3 elevated)', () => {
     const count = (r: string) => catalog.tools.filter((t) => t.riskLevel === r).length;
-    expect([count('Read-Only'), count('Safe'), count('Elevated')]).toEqual([25, 2, 3]);
+    expect([count('Read-Only'), count('Safe'), count('Elevated')]).toEqual([26, 2, 3]);
     expect(catalog.tools.filter((t) => t.changesSystem).map((t) => t.id).sort()).toEqual(['B4', 'D1', 'D2', 'D3', 'IdleLock']);
   });
 
