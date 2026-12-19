@@ -1,4 +1,4 @@
-// Command generation for the Automation Hub command builder.
+// Command generation for the Service Engine command builder.
 //
 // Rules (see ARCHITECTURE.md, "Command builder"):
 // - Only parameters the script declares are offered; nothing is invented.

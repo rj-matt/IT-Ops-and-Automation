@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Automation Hub: static portal for the IT Operations & Automation toolkit",
+  "description": "Service Engine: static portal for the IT Operations & Automation toolkit",
   "scripts": {
     "catalog:extract": "pwsh -NoProfile -NonInteractive -File ../tools/Export-PortalCatalog.ps1",
     "catalog:build": "tsx scripts/build-catalog.ts",

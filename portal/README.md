@@ -1,16 +1,19 @@
-# Automation Hub (portal)
+# Service Engine (portal)
 
 A static web portal for this toolkit: find a tool, read what it does and how it was tested, and
 build the command to run it. It is built from the repository at build time and runs entirely in
 the browser. It never runs a script, has no backend and sends nothing anywhere.
 
-Status: **prototype** (Overview, Tool Library, tool pages with delivery, Command Builder with
-paste blocks, Results Analyzer). It runs from disk with no web server, so it can be opened
-from the SharePoint-synchronized folder. Releases are published by `tools/Publish-Portal.ps1`
-(`docs/portal/sharepoint-distribution.md`). Nothing has been published to SharePoint yet.
-Decisions: `docs/portal/decision-register.md`. Runbooks, Compatibility Matrix and Changelog
-are not built yet (see `docs/portal/remaining-surfaces-audit.md`). Earlier decisions: `ARCHITECTURE.md`;
-delivery: `docs/portal/delivery.md`.
+Home searches tools, runbooks and included diagnostic workflows. Press Ctrl+K (⌘K on Mac)
+or / to search. Find a Tool opens the filterable catalog. Guides switches between runbooks
+and workflows. Existing hash routes and the published launcher filename remain compatible.
+
+Graphite Utility tokens live in `src/index.css`. The sidebar, Home and browser tab use
+`public/mark.png`. The app bundles Inter and IBM Plex Mono for offline use.
+
+The portal runs from disk in a SharePoint-synchronized folder. See
+`tools/Publish-Portal.ps1` and `docs/portal/sharepoint-distribution.md` for publishing,
+`docs/portal/decision-register.md` for decisions and `docs/portal/delivery.md` for delivery.
 
 ## Local development
 

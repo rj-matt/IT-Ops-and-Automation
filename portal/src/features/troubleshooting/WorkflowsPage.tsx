@@ -1,3 +1,4 @@
+import { GuideNav } from '../../components/GuideNav';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, CircleAlert, Stethoscope } from 'lucide-react';
 import { useLoadedCatalog } from '../../app/catalog';
@@ -37,9 +38,10 @@ export function WorkflowsPage() {
   const drafts = c.symptoms.filter((w) => !w.reviewed).length;
   return (
     <>
-      <PageHeader eyebrow="Reference" title="Diagnostic workflows"
+      <PageHeader eyebrow="Guides" title="Diagnostic workflows"
         description="From a symptom to the tools to run, in order, and what no tool covers. Kept in docs/workflows in the repository and reviewed like code." />
       <Page>
+        <GuideNav />
         {drafts > 0 && <DraftNotice />}
         {p.draftsExcluded > 0 && (
           <p role="note" className="mb-6 text-[13px] text-fg-2">
@@ -48,7 +50,7 @@ export function WorkflowsPage() {
           </p>
         )}
         {c.symptoms.length === 0 ? (
-          <EmptyState title="No reviewed workflows yet">Use the Tool Library and the runbooks until workflows have been reviewed.</EmptyState>
+          <EmptyState title="No reviewed workflows yet">Use Find a Tool and the runbooks until workflows have been reviewed.</EmptyState>
         ) : (
           <div className="divide-y divide-line border-y border-line">
             {c.symptoms.map((w) => (

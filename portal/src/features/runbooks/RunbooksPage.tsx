@@ -1,3 +1,4 @@
+import { GuideNav } from '../../components/GuideNav';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { useLoadedCatalog } from '../../app/catalog';
@@ -14,9 +15,10 @@ export function RunbooksPage() {
   if (id) return <RunbookDetail id={id} />;
   return (
     <>
-      <PageHeader eyebrow="Reference" title="Runbooks"
+      <PageHeader eyebrow="Guides" title="Runbooks"
         description="Procedures from the repository's README, shown as written. They change only when README.md changes." />
       <Page>
+        <GuideNav />
         {c.runbooks.length === 0 ? <EmptyState title="No runbooks">README.md has no runbook sections in this build.</EmptyState> : (
           <div className="divide-y divide-line border-y border-line">
             {c.runbooks.map((r) => (

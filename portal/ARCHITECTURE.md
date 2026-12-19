@@ -1,4 +1,4 @@
-# Automation Hub: architecture and decisions
+# Service Engine: architecture and decisions
 
 ## Shape
 

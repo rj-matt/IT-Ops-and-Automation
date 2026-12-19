@@ -49,7 +49,7 @@ export interface PasteHeader {
  */
 export function powershellBlock(files: PasteFile[], scriptName: string, args: string[], h: PasteHeader, exe = 'powershell.exe'): string {
   const lines: string[] = [];
-  lines.push(`# Automation Hub: ${h.toolId} ${scriptName}${h.version ? ' v' + h.version : ''}${h.release ? ' (release ' + h.release + ')' : ''}. Paste into PowerShell on the computer to check.`);
+  lines.push(`# Service Engine: ${h.toolId} ${scriptName}${h.version ? ' v' + h.version : ''}${h.release ? ' (release ' + h.release + ')' : ''}. Paste into PowerShell on the computer to check.`);
   lines.push('# Writes the file(s) to a new private folder in TEMP, checks them (SHA-256: transfer integrity only),');
   lines.push('# runs the script as a file, then removes the folder. $LASTEXITCODE is the script\'s exit code.');
   lines.push('& {');
@@ -93,7 +93,7 @@ export function powershellBlock(files: PasteFile[], scriptName: string, args: st
 export function bashBlock(files: PasteFile[], scriptName: string, args: string[], h: PasteHeader, opts: { sudo?: boolean; runner?: string } = {}): string {
   const dec = new TextDecoder('utf-8', { fatal: true });
   const lines: string[] = [];
-  lines.push(`# Automation Hub: ${h.toolId} ${scriptName}${h.version ? ' v' + h.version : ''}${h.release ? ' (release ' + h.release + ')' : ''}. Paste into a terminal on the computer to check.`);
+  lines.push(`# Service Engine: ${h.toolId} ${scriptName}${h.version ? ' v' + h.version : ''}${h.release ? ' (release ' + h.release + ')' : ''}. Paste into a terminal on the computer to check.`);
   lines.push('# Writes the file(s) to a new private temporary folder, checks them (SHA-256: transfer integrity only),');
   lines.push('# runs the script as a file, then removes the folder. $? is the script\'s exit code.');
   lines.push('(');

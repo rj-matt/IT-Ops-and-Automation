@@ -17,17 +17,30 @@ beforeEach(() => {
 describe('routing and pages', () => {
   it('Overview: masthead, search, four domain cards', () => {
     at('#/');
-    expect(screen.getByPlaceholderText('Search tools, tasks, or issues...')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search for a tool, issue, or task...')).toBeInTheDocument();
     for (const d of ['Endpoint Systems', 'Core Infrastructure', 'Cloud Services', 'Security Operations']) {
       expect(screen.getByRole('heading', { name: d })).toBeInTheDocument();
     }
+  });
+
+  it('offers exactly three quick links and opens an exact tool match from the keyboard', async () => {
+    HTMLElement.prototype.scrollIntoView ??= () => {};
+    at('#/');
+    const links = within(screen.getByRole('region', { name: 'Quick Links' })).getAllByRole('link');
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['#/workflows', '#/builder', '#/analyzer']);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(screen.getByRole('combobox')).toHaveFocus();
+    await userEvent.keyboard('B5');
+    expect(await screen.findByRole('option', { name: /Disk space report/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: /Disk space report/ })).toBeInTheDocument();
   });
 
   it('navigation shows only implemented sections', () => {
     at('#/');
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0];
     const links = within(nav).getAllByRole('link').map((a) => a.textContent?.replace(/\d+$/, '').trim());
-    expect(links).toEqual(expect.arrayContaining(['Overview', 'Tool Library', 'Command Builder', 'Results Analyzer', 'Runbooks', 'Workflows', 'Compatibility', 'Changelog']));
+    expect(links).toEqual(expect.arrayContaining(['Home', 'Find a Tool', 'Guides', 'Build a Command', 'Analyze Results', 'Compatibility', "What's New"]));
     expect(within(nav).queryByText(/Favorites|History|Documentation/)).toBeNull();
   });
 
