@@ -311,7 +311,7 @@ export function CommandBuilder({ tool, variant, platform }: { tool: Tool; varian
           )}
         </Section>
         <p className="text-[12px] leading-relaxed text-fg-3">
-          Automation Hub never runs commands. Review the command and the script before running it, and use it only on systems you are asked to support.
+          Service Engine never runs commands. Review the command and the script before running it, and use it only on systems you are asked to support.
         </p>
       </div>
     </div>

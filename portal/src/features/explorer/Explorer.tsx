@@ -96,8 +96,8 @@ export function Explorer() {
   return (
     <>
       <PageHeader
-        eyebrow={domainInfo ? `Operational domain ${String(domainIndex + 1).padStart(2, '0')}` : 'Tool Library'}
-        title={domainInfo ? domainInfo.label : 'Tool Library'}
+        eyebrow={domainInfo ? `Operational domain ${String(domainIndex + 1).padStart(2, '0')}` : undefined}
+        title={domainInfo ? domainInfo.label : 'Find a Tool'}
         description={domainInfo ? domainInfo.description : undefined}
         actions={domainInfo ? <Link to="/tools" className="text-[13px] text-blue-text hover:underline">All domains</Link> : undefined}
       />

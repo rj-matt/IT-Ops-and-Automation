@@ -1,4 +1,4 @@
-// Builds public/catalog.json for the Automation Hub from:
+// Builds public/catalog.json for the Service Engine from:
 //   portal/catalog/.generated/raw-catalog.json  (tools/Export-PortalCatalog.ps1: script metadata)
 //   README.md                                   (Script Catalog table, runbook sections)
 //   docs/toolkit-review/final-summary.md        (validation status, hand tests)
@@ -760,7 +760,7 @@ function main() {
   }
   const catalog: Catalog = {
     schemaVersion: 1,
-    product: 'Automation Hub',
+    product: 'Service Engine',
     release,
     files: fileIndex,
     repository: { url: REPO_URL, owner: REPO.owner, name: REPO.name, commit: raw.commit, branch },

@@ -27,7 +27,7 @@ function Loaded() {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
         <div className="max-w-[560px]">
-          <div className="ah-eyebrow mb-2">Automation Hub</div>
+          <div className="ah-eyebrow mb-2">Service Engine</div>
           <p className="text-fg">Release {revoked.release} was revoked on {revoked.date}.</p>
           <p className="mt-1 text-[13px] text-fg-2">{revoked.reason}</p>
           <p className="mt-3 text-[13px] text-fg-2">Nothing from it is shown. <a className="text-blue-text hover:underline" href="../../Open%20Automation%20Hub.html">Open the current release</a>.</p>
@@ -39,7 +39,7 @@ function Loaded() {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
         <div className="max-w-[560px]">
-          <div className="ah-eyebrow mb-2">Automation Hub</div>
+          <div className="ah-eyebrow mb-2">Service Engine</div>
           <p className="text-fg">{error.integrity ? 'This release is incomplete, still synchronizing, or was changed.' : 'The script catalog could not be loaded.'}</p>
           <p className="mt-1 font-mono text-[12px] text-fg-3">{error.message}</p>
           {error.integrity && (

@@ -37,7 +37,7 @@ const dataScripts = readdirSync(join(dist, 'data'), { recursive: true }).map(Str
 check('data never executes: chunks are stylesheets; the only script is the app bundle', dataScripts.length === 0 && scripts.length === 1 && /^\.\/assets\/index-[^/]+\.js$/.test(scripts[0]), `scripts ${scripts.join(', ')}; data scripts ${dataScripts.join(', ')}`);
 
 const home = text(dist, '');
-check('home page renders from file://', /Operational domains/.test(home), home);
+check('home page renders from file://', /Operational Domains/.test(home), home);
 check('release id is shown', home.includes(`Release ${record.id}`), home);
 check('unsigned builds say so', record.signed ? true : /Unsigned build/.test(home), home);
 const tool = text(dist, '#/tools/B1');
@@ -73,7 +73,7 @@ try {
   const cat = join(bad, 'data', 'catalog.css');
   writeFileSync(cat, readFileSync(cat, 'utf8').replace(/:"([A-Za-z0-9+/]{4})/, (_m, x: string) => `:"${x === 'AAAA' ? 'BBBB' : 'AAAA'}`));
   const t1 = text(bad, '');
-  check('an altered catalog is refused', /incomplete, still synchronizing, or was changed/.test(t1) && !/Operational domains/.test(t1), t1);
+  check('an altered catalog is refused', /incomplete, still synchronizing, or was changed/.test(t1) && !/Operational Domains/.test(t1), t1);
 
   const missing = join(work, 'missing');
   cpSync(dist, missing, { recursive: true });
